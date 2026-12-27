@@ -18,7 +18,6 @@ type WasmGlobals = {
 };
 
 declare const self: {
-	location: { href: string };
 	name?: string;
 	postMessage: (message: unknown) => void;
 	onmessage: ((event: { data: unknown }) => void) | null;
@@ -162,7 +161,7 @@ function flushPendingMessages(): void {
 	}
 }
 
-function sanitizeWorkerHref(href: string): string {
+function stripQueryAndHash(href: string): string {
 	const hashIndex = href.indexOf('#');
 	if (hashIndex >= 0) {
 		href = href.slice(0, hashIndex);
@@ -255,35 +254,12 @@ function asDirectoryBase(baseUrl: string): string {
 }
 
 function resolveWorkerAssetUrl(relativePath: string): string {
-	const normalizedRelativePath = relativePath.replace(/^\.?\//, '');
 	const configuredBase = workerAssetBaseOverride || workerAssetBaseFromName();
-	if (configuredBase) {
-		const unwrappedNamedBase = unwrapBlobUrl(sanitizeWorkerHref(configuredBase));
-		try {
-			return unwrapBlobUrl(new URL(normalizedRelativePath, asDirectoryBase(unwrappedNamedBase)).toString());
-		} catch {
-			// Fall through to location-based resolution.
-		}
+	if (!configuredBase) {
+		throw new Error('The extension did not provide the location of the WASM assets');
 	}
-
-	const href = typeof self.location?.href === 'string' ? self.location.href : '';
-
-	if (!href) {
-		return `./${normalizedRelativePath}`;
-	}
-
-	const sanitizedHref = sanitizeWorkerHref(href);
-	const unwrappedBaseHref = unwrapBlobUrl(sanitizedHref);
-
-	try {
-		return unwrapBlobUrl(new URL(normalizedRelativePath, unwrappedBaseHref).toString());
-	} catch {
-		const slashIndex = unwrappedBaseHref.lastIndexOf('/');
-		if (slashIndex >= 0) {
-			return unwrapBlobUrl(`${unwrappedBaseHref.slice(0, slashIndex + 1)}${normalizedRelativePath}`);
-		}
-		return `./${normalizedRelativePath}`;
-	}
+	const base = asDirectoryBase(unwrapBlobUrl(stripQueryAndHash(configuredBase)));
+	return new URL(relativePath, base).toString();
 }
 
 async function waitForExports(globals: WasmGlobals, timeoutMs: number): Promise<void> {

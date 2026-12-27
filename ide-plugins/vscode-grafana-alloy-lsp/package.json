@@ -15,7 +15,7 @@
     "url": "https://github.com/jul-m/lsp-grafana-alloy/issues"
   },
   "engines": {
-    "vscode": "^1.80.0"
+    "vscode": "^1.82.0"
   },
   "categories": [
     "Programming Languages",
@@ -55,7 +55,7 @@
   },
   "scripts": {
     "clean": "rimraf dist",
-    "compile": "tsc -p ./ && node ./scripts/build-web-worker.js && npm run update:wasm && npm run copy:wasm",
+    "compile": "tsc -p ./ && tsc -p ./tsconfig.worker.json && npm run update:wasm && npm run copy:wasm",
     "watch": "tsc -p ./ -w",
     "bundle:web": "webpack --mode production --entry ./dist/web/extension.js --output-filename=extension.js --output-path=./dist/web",
     "update:wasm": "node ./scripts/update-wasm-source.js",
@@ -70,11 +70,10 @@
   "devDependencies": {
     "@types/mocha": "^10.0.1",
     "@types/node": "^18.19.0",
-    "@types/vscode": "^1.80.0",
+    "@types/vscode": "~1.82.0",
     "@vscode/test-electron": "^4.0.0",
     "@vscode/vsce": "^4.1.1",
     "mocha": "^12.0.3",
-    "playwright-core": "^1.59.1",
     "rimraf": "^6.1.6",
     "typescript": "^5.2.0",
     "webpack": "^5.89.0",

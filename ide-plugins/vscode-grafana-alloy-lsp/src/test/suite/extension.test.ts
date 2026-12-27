@@ -6,7 +6,7 @@ import * as vscode from 'vscode';
 import { ALLOY_MODE } from '../../common/client';
 
 suite('Alloy Extension Test Suite', () => {
-	const examplesDir = path.resolve(__dirname, '../../../examples');
+	const examplesDir = path.resolve(__dirname, '../../../../../examples');
 	const tempDir = path.join(os.tmpdir(), 'alloy-vscode-tests');
 
 	function hoverText(hovers: vscode.Hover[]): string {
@@ -177,7 +177,7 @@ suite('Alloy Extension Test Suite', () => {
 	}
 
 	async function openRealValidBasicFile(): Promise<vscode.TextDocument> {
-		const validBasicPath = path.resolve(__dirname, '../../../examples/valid-basic.alloy');
+		const validBasicPath = path.join(examplesDir, 'valid-basic.alloy');
 		const uri = vscode.Uri.file(validBasicPath);
 		const doc = await vscode.workspace.openTextDocument(uri);
 		await vscode.window.showTextDocument(doc, { preview: false });

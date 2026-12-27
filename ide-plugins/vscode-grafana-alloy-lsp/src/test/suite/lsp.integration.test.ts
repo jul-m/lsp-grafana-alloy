@@ -20,10 +20,8 @@ suite('WASM LSP Bridge Integration', () => {
 	let complexDocUri: string;
 	let complexDocument: string;
 	let complexFilePath: string;
-	let backendComplexDocUri: string;
-	let backendComplexDocument: string;
-	let backendComplexFilePath: string;
 	let workspaceRoot: string;
+	const examplesDir = path.resolve(__dirname, '../../../../../examples');
 	let initializeResponse: any;
 	let diagnosticsNotifications: any[];
 	let supportsSemanticTokens: boolean;
@@ -157,33 +155,18 @@ suite('WASM LSP Bridge Integration', () => {
 		});
 	}
 
-	async function openBackendComplexDocument(): Promise<void> {
-		await connection.sendNotification('textDocument/didOpen', {
-			textDocument: {
-				uri: backendComplexDocUri,
-				languageId: 'alloy',
-				version: 1,
-				text: backendComplexDocument,
-			},
-		});
-	}
-
 	setup(async () => {
 		workspaceRoot = path.resolve(__dirname, '../../../');
 		const serverPath = path.join(workspaceRoot, 'dist', 'node', 'wasm-lsp-server.js');
 		const wasmDir = path.join(workspaceRoot, 'dist', 'web', 'wasm');
-		validBasicFilePath = path.join(workspaceRoot, 'examples', 'valid-basic.alloy');
-		complexFilePath = path.join(workspaceRoot, 'examples', 'complex-config.alloy');
-		backendComplexFilePath = path.resolve(__dirname, '../../..', '../../examples/complex-config.alloy');
+		validBasicFilePath = path.join(examplesDir, 'valid-basic.alloy');
+		complexFilePath = path.join(examplesDir, 'complex-config.alloy');
 		assert.ok(fs.existsSync(validBasicFilePath), 'valid-basic.alloy fixture must exist on disk');
 		assert.ok(fs.existsSync(complexFilePath), 'complex-config.alloy fixture must exist on disk');
-		assert.ok(fs.existsSync(backendComplexFilePath), 'backend complex-config.alloy fixture must exist on disk');
 		alloyDocument = fs.readFileSync(validBasicFilePath, 'utf8');
 		complexDocument = fs.readFileSync(complexFilePath, 'utf8');
-		backendComplexDocument = fs.readFileSync(backendComplexFilePath, 'utf8');
 		docUri = pathToFileURL(validBasicFilePath).toString();
 		complexDocUri = pathToFileURL(complexFilePath).toString();
-		backendComplexDocUri = pathToFileURL(backendComplexFilePath).toString();
 
 		child = spawn(process.execPath, [serverPath], {
 			cwd: workspaceRoot,
@@ -207,7 +190,6 @@ suite('WASM LSP Bridge Integration', () => {
 		await sendInitialize();
 		await openDocument();
 		await openComplexDocument();
-		await openBackendComplexDocument();
 	});
 
 	teardown(async () => {
@@ -226,7 +208,7 @@ suite('WASM LSP Bridge Integration', () => {
 	});
 
 	test('imported custom components should be validated, hovered and navigable across files', async () => {
-		const modulesDir = path.resolve(workspaceRoot, '../..', 'examples', 'modules');
+		const modulesDir = path.join(examplesDir, 'modules');
 		const mainPath = path.join(modulesDir, 'main.alloy');
 		const modulePath = path.join(modulesDir, 'monitoring-tools.alloy');
 		assert.ok(fs.existsSync(mainPath) && fs.existsSync(modulePath), 'modules fixtures must exist on disk');
@@ -310,7 +292,7 @@ suite('WASM LSP Bridge Integration', () => {
 	});
 
 	test('imported module should be read from disk when it is not open in the editor', async () => {
-		const modulesDir = path.resolve(workspaceRoot, '../..', 'examples', 'modules');
+		const modulesDir = path.join(examplesDir, 'modules');
 		const mainPath = path.join(modulesDir, 'main.alloy');
 		const mainText = fs.readFileSync(mainPath, 'utf8');
 		const mainUri = pathToFileURL(mainPath).toString();
@@ -1300,7 +1282,7 @@ suite('WASM LSP Bridge Integration', () => {
 	});
 
 	test('publishDiagnostics should not report false list-element type mismatches for valid forward_to references', async () => {
-		const diags = await waitForDiagnostics(backendComplexDocUri);
+		const diags = await waitForDiagnostics(complexDocUri);
 		const messages = (diags?.diagnostics ?? [])
 			.map((d: any) => String(d?.message ?? ''))
 			.join('\n');
@@ -1312,7 +1294,7 @@ suite('WASM LSP Bridge Integration', () => {
 	});
 
 	test('publishDiagnostics should accept prometheus exporter target references and secret concatenation in complex config', async () => {
-		const diags = await waitForDiagnostics(backendComplexDocUri);
+		const diags = await waitForDiagnostics(complexDocUri);
 		const messages = (diags?.diagnostics ?? [])
 			.map((d: any) => String(d?.message ?? ''))
 			.join('\n');
@@ -1961,7 +1943,7 @@ suite('WASM LSP Bridge Integration', () => {
 	});
 
 	test('fixture invalid-map should report exactly expected diagnostics with precise positions', async () => {
-		const invalidMapPath = path.join(workspaceRoot, 'examples', 'invalid', 'invalid-map.alloy');
+		const invalidMapPath = path.join(examplesDir, 'invalid', 'invalid-map.alloy');
 		const invalidMapUri = pathToFileURL(invalidMapPath).toString();
 		const invalidMapText = fs.readFileSync(invalidMapPath, 'utf8');
 
@@ -2011,7 +1993,7 @@ suite('WASM LSP Bridge Integration', () => {
 	});
 
 	test('fixture invalid-types should report only one diagnostic with exact start/end range', async () => {
-		const invalidTypesPath = path.join(workspaceRoot, 'examples', 'invalid', 'invalid-types.alloy');
+		const invalidTypesPath = path.join(examplesDir, 'invalid', 'invalid-types.alloy');
 		const invalidTypesUri = pathToFileURL(invalidTypesPath).toString();
 		const invalidTypesText = fs.readFileSync(invalidTypesPath, 'utf8');
 
@@ -2208,11 +2190,10 @@ suite('WASM LSP Bridge Integration', () => {
 	});
 
 	test('all example files provide symbols and semantic tokens through the LSP bridge', async () => {
-		const exampleDir = path.join(workspaceRoot, 'examples');
-		const files = fs.readdirSync(exampleDir).filter((name) => name.endsWith('.alloy')).sort();
+		const files = fs.readdirSync(examplesDir).filter((name) => name.endsWith('.alloy')).sort();
 
 		for (const fileName of files) {
-			const filePath = path.join(exampleDir, fileName);
+			const filePath = path.join(examplesDir, fileName);
 			const uri = pathToFileURL(filePath).toString();
 			const text = fs.readFileSync(filePath, 'utf8');
 

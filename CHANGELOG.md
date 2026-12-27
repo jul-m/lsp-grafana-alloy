@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The extension declares the VS Code version it really needs: 1.82 or later.
+
 ## [0.4.0] - 2026-12-27
 
 First public release, based on Alloy v1.22.0.
