@@ -3,6 +3,7 @@
 /generate-alloy-registry
 lsp-parser.wasm
 wasm_exec.js
+/release/
 
 # Generator cache
 src/cmd/generate-alloy-registry/repeatability_cache.json
