@@ -1,0 +1,58 @@
+package parser
+
+// AnalysisStage captures diagnostics produced by one semantic stage.
+type AnalysisStage struct {
+	Name        string
+	Diagnostics []Diagnostic
+}
+
+// Analysis is the staged parser output used by LSP layers.
+type Analysis struct {
+	File                *File
+	Stages              []AnalysisStage
+	SemanticDiagnostics []Diagnostic
+	Diagnostics         []Diagnostic
+}
+
+// Analyze runs the complete parser pipeline:
+//  1. alloy parser
+//  2. custom structure checks
+//  3. type resolution
+//  4. reference resolution
+func Analyze(filename, content string, schema SemanticSchema) *Analysis {
+	file := Parse(filename, content)
+	analysis := &Analysis{File: file}
+
+	if file == nil {
+		return analysis
+	}
+
+	analysis.addStage("alloy-parse", file.Diagnostics)
+
+	if schema != nil {
+		structure := structureDiagnostics(file, schema)
+		types := typeResolutionDiagnostics(file, content, schema)
+		references := referenceResolutionDiagnostics(file, content, schema)
+
+		analysis.addStage("custom-parse", structure)
+		analysis.addStage("type-resolution", types)
+		analysis.addStage("reference-resolution", references)
+
+		analysis.SemanticDiagnostics = append(analysis.SemanticDiagnostics, structure...)
+		analysis.SemanticDiagnostics = append(analysis.SemanticDiagnostics, types...)
+		analysis.SemanticDiagnostics = append(analysis.SemanticDiagnostics, references...)
+	}
+
+	analysis.Diagnostics = append(analysis.Diagnostics, file.Diagnostics...)
+	analysis.Diagnostics = append(analysis.Diagnostics, analysis.SemanticDiagnostics...)
+	return analysis
+}
+
+func (a *Analysis) addStage(name string, diags []Diagnostic) {
+	if a == nil {
+		return
+	}
+	stageCopy := make([]Diagnostic, len(diags))
+	copy(stageCopy, diags)
+	a.Stages = append(a.Stages, AnalysisStage{Name: name, Diagnostics: stageCopy})
+}

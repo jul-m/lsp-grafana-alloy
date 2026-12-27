@@ -1,0 +1,3 @@
+[submodule "submodules/alloy"]
+	path = submodules/alloy
+	url = https://github.com/grafana/alloy

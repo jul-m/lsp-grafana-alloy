@@ -1,0 +1,90 @@
+{
+  "name": "vscode-grafana-alloy-lsp",
+  "displayName": "Grafana Alloy",
+  "description": "VS Code extension with LSP support for Grafana Alloy configuration language",
+  "version": "0.2.0",
+  "publisher": "grafana",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters"
+  ],
+  "keywords": [
+    "alloy",
+    "grafana",
+    "observability",
+    "configuration",
+    "lsp"
+  ],
+  "main": "./dist/node/extension.js",
+  "browser": "./dist/web/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "grafana-alloy",
+        "aliases": [
+          "Grafana Alloy",
+          "Alloy"
+        ],
+        "extensions": [
+          ".alloy"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "grafana-alloy",
+        "scopeName": "source.grafana-alloy",
+        "path": "./syntaxes/grafana-alloy.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "alloy.showFormattingCapability",
+        "title": "Alloy: Show Formatting Capability Info",
+        "description": "Display information about the current formatting backend"
+      }
+    ]
+  },
+  "scripts": {
+    "clean": "rimraf dist",
+    "compile": "tsc -p ./ && node ./scripts/build-web-worker.js && npm run update:wasm && npm run copy:wasm",
+    "compile:node": "tsc -p ./ --outDir ./dist/node",
+    "compile:web": "tsc -p ./ --outDir ./dist/web",
+    "watch": "tsc -p ./ -w",
+    "bundle:web": "webpack --mode production --entry ./dist/web/extension.js --output-filename=extension.js --output-path=./dist/web",
+    "update:wasm": "node ./scripts/update-wasm-source.js",
+    "copy:wasm": "node ./scripts/copy-wasm-assets.js",
+    "build": "npm run clean && npm run compile && npm run bundle:web",
+    "pretest": "npm run compile",
+    "test": "node ./dist/test/runTest.js",
+    "repro": "npm run compile && node ./dist/test/repro-stale-completion.js",
+    "verify": "node ./verify-build.js",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@types/glob": "^8.1.0",
+    "@types/mocha": "^10.0.1",
+    "@types/node": "^18.19.0",
+    "@types/vscode": "^1.80.0",
+    "@vscode/test-cli": "^0.0.4",
+    "@vscode/test-electron": "^2.3.0",
+    "glob": "^8.1.0",
+    "mocha": "^10.2.0",
+    "playwright-core": "^1.59.1",
+    "rimraf": "^5.0.0",
+    "ts-loader": "^9.5.0",
+    "typescript": "^5.2.0",
+    "webpack": "^5.89.0",
+    "webpack-cli": "^5.1.0"
+  },
+  "dependencies": {
+    "vscode-jsonrpc": "^8.0.0",
+    "vscode-languageclient": "^9.0.0"
+  }
+}

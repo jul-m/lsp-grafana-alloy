@@ -1,0 +1,493 @@
+logging {
+	level  = "info"
+	format = "logfmt"
+}
+
+//================================================
+// LOKI LOG COLLECTION AND PROCESSING
+//================================================
+
+loki.source.api "loki_push_api" {
+	http {
+		listen_address = "0.0.0.0"
+		listen_port    = 9999
+	}
+	forward_to = [
+		loki.process.main_pipeline.receiver,
+		loki.relabel.keep_error_only.receiver,
+	]
+	labels = {
+		forwarded = "true",
+	}
+}
+
+loki.source.azure_event_hubs "a" {
+	fully_qualified_namespace = "" // Empty string autocomplete test
+	event_hubs                = ["test"]
+	forward_to                = [loki.write.default.receiver]
+
+	authentication {
+		mechanism = "AUTHENTICATION_MECHANISM"
+	}
+}
+
+loki.relabel "keep_error_only" {
+	forward_to = [loki.process.main_pipeline.receiver]
+}
+
+local.file "hostname" {
+	filename       = "/etc/hostname"
+	poll_frequency = "24h"
+	detector       = "poll"
+}
+
+local.file "secret_file" {
+	filename  = "/run/secret/secret_file"
+	is_secret = true
+}
+
+local.file_match "application_logs" {
+	path_targets = [
+		{
+			"__path__" = "/var/log/service-a/*.log",
+			"job"      = "service_a",
+			"app"      = "collector_a",
+			"hostname" = local.file.hostname.content,
+		},
+		{
+			"__path__" = "/var/log/service-b/*.log",
+			"job"      = "service_b",
+			"app"      = "collector_b",
+			"hostname" = local.file.hostname.content,
+		},
+		{
+			"__path__" = "/var/log/apps/**/*",
+			"job"      = "custom",
+			"app"      = "generic_apps",
+			"hostname" = local.file.hostname.content,
+			"empty"    = "", // Empty string autocomplete test
+		},
+	]
+}
+
+loki.source.file "application_logs" {
+	targets    = local.file_match.application_logs.targets
+	forward_to = [loki.process.main_pipeline.receiver]
+}
+
+loki.process "main_pipeline" {
+	// Label enrichment
+	stage.match {
+		selector = "{job=\"custom\"}"
+
+		stage.regex {
+			source     = "filename"
+			expression = "^/var/log/apps/(?P<server_type>[^/]+)/(?P<app_name>[^/]+)/.*$"
+		}
+
+		stage.labels {
+			values = {
+				server_type  = "",
+				app_name     = "",
+				app          = "app_name",
+				service_name = "app_name",
+			}
+		}
+	}
+
+	stage.match {
+		selector = "{job=\"custom\"}"
+
+		stage.regex {
+			source     = "filename"
+			expression = "^.*/journalctl_(?P<var_a>[^_]+)_(?P<var_b>[^_]+)_(?P<var_c>[0-9]+)_[0-9]{14}$"
+		}
+
+		stage.labels {
+			values = {
+				var_a = "",
+				var_b = "",
+				var_c = "",
+			}
+		}
+	}
+
+	// ServiceA: env_name and var_d labels from file path segments
+	stage.match {
+		selector = "{app_name=\"ServiceA\"}"
+
+		stage.regex {
+			source     = "filename"
+			expression = "^/var/log/apps/[^/]+/ServiceA/(?P<env_name>[^/]+)/(?P<var_d>[^/]+)/"
+		}
+
+		stage.labels {
+			values = {
+				env_name = "",
+				var_d    = "",
+			}
+		}
+	}
+
+	stage.match {
+		selector = "{app_name=\"ServiceB\"}"
+
+		stage.multiline {
+			firstline     = "^(?:[A-Z][a-z]{2}|janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2}\\s+"
+			max_wait_time = "3s"
+			max_lines     = 256
+		}
+	}
+
+	stage.match {
+		selector = "{app_name=\"ServiceA\"}"
+
+		stage.multiline {
+			firstline     = "^\\d{4}/\\d{2}/\\d{2}\\s+\\d{2}:\\d{2}:\\d{2}"
+			max_wait_time = "3s"
+			max_lines     = 256
+		}
+	}
+
+	stage.match {
+		selector = "{app_name=\"ServiceC\"}"
+
+		stage.multiline {
+			firstline     = "^\\s*<(?:event|start|log)"
+			max_wait_time = "3s"
+			max_lines     = 256
+		}
+	}
+
+	stage.match {
+		selector = "{app_name=\"ServiceC\"} !~ \"time=\""
+
+		stage.drop {
+			expression = ".*"
+		}
+	}
+
+	stage.match {
+		selector = "{job=~\".+\"} |~ \"^[A-Z][a-z]{2}[ ]{1,2}[0-9]{1,2}[ ][0-9]{2}:[0-9]{2}:[0-9]{2}[ ]\""
+
+		stage.regex {
+			expression = "(?s)^(?P<event_ts_syslog>[A-Z][a-z]{2}\\s{1,2}[0-9]{1,2}\\s[0-9]{2}:[0-9]{2}:[0-9]{2})\\s+(?P<host>[^\\s]+)\\s+(?P<proc>[^\\[\\:]+)(?:\\[(?P<pid>[0-9]+)\\])?:\\s*(?P<syslog_msg>.*)$"
+		}
+
+		stage.timestamp {
+			source            = "event_ts_syslog"
+			format            = "Jan _2 15:04:05"
+			location          = "Europe/Paris"
+			action_on_failure = "skip"
+		}
+
+		stage.replace {
+			source     = "syslog_msg"
+			expression = "^(TRACE|DEBUG|INFO|NOTICE|WARN(?:ING)?|ERROR|CRIT(?:ICAL)?|FATAL)\\s+"
+			replace    = ""
+		}
+
+		stage.output {
+			source = "syslog_msg"
+		}
+	}
+
+	stage.match {
+		selector = "{job=~\".+\"} |~ \"^(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)[ ]+[0-9]{1,2}[ ][0-9]{2}:[0-9]{2}:[0-9]{2}[ ]\""
+
+		stage.regex {
+			expression = "(?s)^(?P<month_fr>janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)\\s+(?P<day>[0-9]{1,2})\\s+(?P<hms>[0-9]{2}:[0-9]{2}:[0-9]{2})\\s+(?P<host>[^\\s]+)\\s+(?P<proc>[^\\[\\:]+)(?:\\[(?P<pid>[0-9]+)\\])?:\\s*(?P<syslog_msg>.*)$"
+		}
+
+		stage.template {
+			source   = "event_ts_syslog_fr_norm"
+			template = "{{ if eq .month_fr \"janvier\" }}Jan{{ else if or (eq .month_fr \"fevrier\") (eq .month_fr \"février\") }}Feb{{ else if eq .month_fr \"mars\" }}Mar{{ else if eq .month_fr \"avril\" }}Apr{{ else if eq .month_fr \"mai\" }}May{{ else if eq .month_fr \"juin\" }}Jun{{ else if eq .month_fr \"juillet\" }}Jul{{ else if or (eq .month_fr \"aout\") (eq .month_fr \"août\") }}Aug{{ else if eq .month_fr \"septembre\" }}Sep{{ else if eq .month_fr \"octobre\" }}Oct{{ else if eq .month_fr \"novembre\" }}Nov{{ else if or (eq .month_fr \"decembre\") (eq .month_fr \"décembre\") }}Dec{{ end }} {{ .day }} {{ .hms }}"
+		}
+
+		stage.timestamp {
+			source            = "event_ts_syslog_fr_norm"
+			format            = "Jan _2 15:04:05"
+			location          = "Europe/Paris"
+			action_on_failure = "skip"
+		}
+
+		stage.replace {
+			source     = "syslog_msg"
+			expression = "^(TRACE|DEBUG|INFO|NOTICE|WARN(?:ING)?|ERROR|CRIT(?:ICAL)?|FATAL)\\s+"
+			replace    = ""
+		}
+
+		stage.output {
+			source = "syslog_msg"
+		}
+	}
+
+	stage.match {
+		selector = "{job=~\".+\"} |~ \"^[0-9]{4}/[0-9]{2}/[0-9]{2}[ ][0-9]{2}:[0-9]{2}:[0-9]{2}\""
+
+		stage.regex {
+			expression = "(?s)^(?P<event_ts_condor>[0-9]{4}/[0-9]{2}/[0-9]{2}\\s[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[\\.,][0-9]{3,6})?)\\s+(?P<condor_msg>.*)$"
+		}
+
+		stage.regex {
+			source     = "condor_msg"
+			expression = "^(?P<level>[A-Z]{3,10})\\s+"
+		}
+
+		stage.timestamp {
+			source           = "event_ts_condor"
+			format           = "2006/01/02 15:04:05"
+			fallback_formats = [
+				"2006/01/02 15:04:05.000",
+				"2006/01/02 15:04:05.000000",
+				"2006/01/02 15:04:05,000",
+				"2006/01/02 15:04:05,000000",
+			]
+			location          = "Europe/Paris"
+			action_on_failure = "skip"
+		}
+
+		stage.replace {
+			source     = "condor_msg"
+			expression = "^(TRACE|DEBUG|INFO|NOTICE|WARN(?:ING)?|ERROR|CRIT(?:ICAL)?|FATAL)\\s+"
+			replace    = ""
+		}
+
+		stage.output {
+			source = "condor_msg"
+		}
+	}
+
+	// ServiceC: transform XML <event>...</event> blocks into readable multi-line logs
+	stage.match {
+		selector = "{app_name=\"ServiceC\"}"
+
+		// 1. Timestamp from the time= attribute (present on <event> and <start>)
+		stage.regex {
+			expression = "time=\"(?P<event_ts_bitvize>[^\"]+)\""
+		}
+
+		stage.timestamp {
+			source           = "event_ts_bitvize"
+			format           = "2006-01-02 15:04:05.000000 -0700"
+			fallback_formats = [
+				"2006-01-02 15:04:05 -0700",
+				"2006-01-02T15:04:05.000000-07:00",
+				"2006-01-02T15:04:05-07:00",
+				"RFC3339Nano",
+				"RFC3339",
+			]
+			action_on_failure = "skip"
+		}
+
+		// 2. Extract fields from the <event> element (before transforming the block)
+		stage.regex {
+			expression = "\\btype=\"(?P<bz_type>Info|Warning|Error|Debug|Critical)\""
+		}
+
+		stage.regex {
+			expression = "\\bname=\"(?P<bz_name>[A-Z_0-9]+)\""
+		}
+
+		stage.regex {
+			expression = "\\bdesc=\"(?P<bz_desc>[^\"]+)\""
+		}
+
+		stage.regex {
+			expression = "<event\\s+seq=\"(?P<bz_seq>[0-9]+)\""
+		}
+
+		// 3. Extract connection identifier from <conn id="...">
+		stage.regex {
+			expression = "<conn id=\"(?P<bz_conn_id>[^\"]+)\""
+		}
+
+		// 4. Extract fields from the <start> element (log header)
+		stage.regex {
+			expression = "appName=\"(?P<bz_appname>[^\"]+)\""
+		}
+
+		stage.regex {
+			expression = "appVersion=\"(?P<bz_appversion>[^\"]+)\""
+		}
+
+		// 5. Capture the raw multiline block (before transformation)
+		stage.regex {
+			expression = "(?s)^(?P<bz_raw>.*)$"
+		}
+
+		// 6. Transform XML block to readable text via regexReplaceAll
+		//    Note: stage.replace does not support capture references (/) in Alloy v1.1.1.
+		//    regexReplaceAll in stage.template uses regexp.ReplaceAllString, which supports them.
+		stage.template {
+			source   = "bz_body"
+			template = `{{- $r := .bz_raw -}}
+{{- $r = regexReplaceAll "(\\w+)=\"([^\"]*)\"" $r "$1=$2" -}}
+{{- $r = regexReplaceAll "(?m)^\\s*<event [^\\n]+\\n?" $r "" -}}
+{{- $r = regexReplaceAll "(?m)^\\s*<start [^\\n]+\\n?" $r "" -}}
+{{- $r = regexReplaceAll "(?m)^\\s*</[^\\n]+\\n?" $r "" -}}
+{{- $r = regexReplaceAll "(?m)^      <(\\w+)\\s+(.+?)\\s*/>$" $r "  - $1: { $2 }" -}}
+{{- $r = regexReplaceAll "(?m)^      <(\\w+)\\s+([^>]+)>$" $r "  - $1: { $2 }" -}}
+{{- $r = regexReplaceAll "(?m)^    <(\\w+)\\s+(.+?)\\s*/>$" $r "- $1: { $2 }" -}}
+{{- $r = regexReplaceAll "(?m)^    <(\\w+)\\s+([^>]+)>$" $r "- $1: { $2 }" -}}
+{{- $r = regexReplaceAll "(?m)^\\s*<[^\\n]+\\n?" $r "" -}}
+{{- $r = regexReplaceAll "(?m)^\\s*\\n" $r "" -}}
+{{- $r -}}`
+		}
+
+		// 7. Normalize log level (ServiceC type -> detected_level)
+		stage.template {
+			source   = "bz_detected_level"
+			template = "{{ if eq .bz_type \"Info\" }}info{{ else if eq .bz_type \"Warning\" }}warn{{ else if eq .bz_type \"Error\" }}error{{ else if eq .bz_type \"Debug\" }}debug{{ else if eq .bz_type \"Critical\" }}critical{{ else }}unknown{{ end }}"
+		}
+
+		// 8. Build final log line (header + multiline body)
+		stage.template {
+			source   = "bz_line"
+			template = "{{ if .bz_appname }}[START] {{ .bz_appname }} v{{ .bz_appversion }}: Log file started.{{ else }}[#{{ if .bz_conn_id }}{{ .bz_conn_id }}{{ else }}{{ .bz_seq }}{{ end }}] {{ .bz_name }}: {{ .bz_desc }}\n{{ .bz_body }}{{ end }}"
+		}
+
+		stage.output {
+			source = "bz_line"
+		}
+	}
+
+	stage.match {
+		selector = "{job=~\".+\"} |~ \"^[[:space:]]*$\""
+
+		stage.drop {
+			expression = ".*"
+		}
+	}
+
+	stage.docker { }
+
+	stage.json {
+		expressions = {
+			level = "level",
+			msg   = "message",
+		}
+	}
+
+	stage.regex {
+		expression = "^(?P<time>\\w+\\s+\\d{1,2}\\s+\\d{2}:\\d{2}:\\d{2})\\s+(?P<host>[^\\s]+)\\s+(?P<proc>[^\\[\\:]+)(?:\\[(?P<pid>\\d+)\\])?:\\s*(?P<msg>.*)$"
+	}
+
+	stage.regex {
+		expression = "^(?P<time_iso>\\d{4}/\\d{2}/\\d{2}\\s+\\d{2}:\\d{2}:\\d{2})\\t(?P<level>[A-Z]+)\\t\\[(?P<thread>[^\\]]+)\\]\\s*(?P<msg2>.*)$"
+	}
+
+	stage.labels {
+		values = {
+			level = "",
+			proc  = "",
+			host  = "",
+		}
+	}
+
+	stage.regex {
+		source     = "filename"
+		expression = "(?P<sm_filename>.*)"
+	}
+
+	stage.match {
+		selector = "{app_name=\"ServiceB\"}"
+
+		stage.structured_metadata {
+			values = {
+				filename = "sm_filename",
+			}
+		}
+
+		stage.labels {
+			values = {
+				hardware = "host",
+				polling  = "var_c",
+			}
+		}
+
+		stage.label_drop {
+			values = ["app", "app_name", "job", "stack", "filename", "host", "var_c"]
+		}
+	}
+
+	stage.match {
+		selector = "{app_name=\"ServiceC\"}"
+
+		stage.structured_metadata {
+			values = {
+				filename       = "sm_filename",
+				detected_level = "bz_detected_level",
+				event_type     = "bz_name",
+			}
+		}
+
+		stage.label_drop {
+			values = ["app", "app_name", "job", "stack", "filename", "bz_app", "bz_app_raw", "bz_event_type", "bz_tag"]
+		}
+	}
+
+	stage.match {
+		selector = "{app_name=\"ServiceA\"}"
+
+		stage.structured_metadata {
+			values = {
+				filename = "sm_filename",
+			}
+		}
+
+		stage.label_drop {
+			values = ["app", "app_name", "job", "stack", "filename", "level"]
+		}
+	}
+
+	forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+	endpoint {
+		url = "http://loki-gateway:3100/loki/api/v1/push"
+	}
+}
+
+//================================================
+// PROMETHEUS EXPORTERS AND SCRAPES
+//================================================
+prometheus.exporter.unix "textfiles" {
+	enable_collectors = ["textfile"]
+	set_collectors    = ["textfile"]
+
+	textfile {
+		directory = "/var/lib/alloy/textfile"
+	}
+}
+
+discovery.relabel "textfiles" {
+	targets = prometheus.exporter.unix.textfiles.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "podman_rootless_kpandora"
+	}
+}
+
+prometheus.scrape "textfiles" {
+	targets    = discovery.relabel.textfiles.output
+	forward_to = [prometheus.remote_write.metrics_service.receiver]
+}
+
+prometheus.exporter.mysql "mysql" {
+	data_source_name  = sys.env("MYSQL_USER") + ":" + sys.env("MYSQL_PASSWORD") + "@tcp(" + sys.env("MYSQL_HOST") + ":" + sys.env("MYSQL_PORT") + ")/"
+	enable_collectors = ["heartbeat", "mysql.user"]
+}
+
+prometheus.scrape "mysql" {
+	targets    = prometheus.exporter.mysql.mysql.targets
+	forward_to = [prometheus.remote_write.metrics_service.receiver]
+}
+
+prometheus.remote_write "metrics_service" {
+	endpoint {
+		url = "http://127.0.0.1:9009/api/v1/push"
+	}
+}

@@ -1,0 +1,16 @@
+/* Must return 1 error:
+- 14:12->14:42: type mismatch: expected string
+*/
+
+local.file "secret_file" {
+	filename  = "/run/secret/secret_file"
+	is_secret = true
+}
+
+loki.process "label" {
+	forward_to = []
+	
+	stage.output {
+		source = local.file.secret_file.content
+	}
+}

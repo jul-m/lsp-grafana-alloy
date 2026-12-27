@@ -1,0 +1,41 @@
+/* Must return 2 errors:
+- 12:6: missing ',' in expression list
+- 26:1: expected }, got EOF
+- Ligne 33: ligne imbriquées
+*/
+
+local.file_match "application_logs" {
+  path_targets = [
+    {
+      "__path__" = "/var/log/service-a/*.log",
+      "job"      = "service_a",
+      "app"      = abc,
+    }
+  ]
+}
+
+prometheus.scrape "broken" {
+  targets = ["localhost:9090"]
+  forward_to = [prometheus.remote_write.default.receiver]
+
+prometheus.remote_write "default" {
+  endpoint {
+    url = "http://localhost:9009/api/v1/write"
+  }
+}
+
+loki.source.api "loki_push_api" {
+	http {
+		listen_address = "0.0.0.0"
+		listen_port    = 9999
+	}
+	forward_to = [
+		[
+			loki.process.main_pipeline.receiver,
+			loki.relabel.keep_error_only.receiver,
+		],
+	]
+	labels = {
+		forwarded = "true",
+	}
+}

@@ -1,0 +1,11 @@
+{
+	"folders": [
+		{
+			"path": "ide-plugins/vscode-grafana-alloy-lsp"
+		},
+		{
+			"path": "."
+		}
+	],
+	"settings": {}
+}

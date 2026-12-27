@@ -1,0 +1,32 @@
+/* Must return 1 error:
+- 22:17: component "collector_a" does not exist or is out of scope
+- 26:19: type mismatch: expected string
+- 28:4: missing required map key '__path__' for argument 'path_targets' in component 'local.file_match'
+*/
+
+local.file "hostname" {
+	filename       = "/etc/hostname"
+	poll_frequency = "24h"
+	detector       = "poll"
+}
+
+local.file "secret_file" {
+	filename  = "/run/secret/secret_file"
+	is_secret = true
+}
+
+local.file_match "application_logs" {
+	path_targets = [
+		{
+			"__path__" = "/var/log/service-a/*.log",
+			"app"      = collector_a,
+		},
+		{
+			"__path__"   = "/var/log/service-a/*.log",
+			"secret_val" = local.file.secret_file.content,
+		},
+		{
+			"hostname" = local.file.hostname.content,
+		},
+	]
+}

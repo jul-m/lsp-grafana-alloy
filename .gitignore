@@ -1,0 +1,21 @@
+# Go build outputs (anchored: src/cmd/lsp-server/ is source, not a build output)
+/lsp-server
+/generate-alloy-registry
+lsp-parser.wasm
+wasm_exec.js
+
+# Generator cache
+src/cmd/generate-alloy-registry/repeatability_cache.json
+
+# Node (legacy TypeScript tooling)
+node_modules/
+dist/
+*.vsix
+
+# Test cache
+/tmp/
+coverage/
+.vscode/
+
+# macOS
+.DS_Store

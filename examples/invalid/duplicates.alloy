@@ -1,0 +1,48 @@
+/* Must return 4 errors:
+- 16:1: duplicate configuration block: logging already declared at line 11, column 1
+- 32:3: duplicate nested block 'discover_config' under scope 'discovery.process' already declared at line 30, column 3
+- 41:1: duplicate component: loki.relabel already declared at line 36, column 1
+- 47:3: duplicate attribute 'path_targets' under scope 'local.file_match' already declared at line 46, column 3
+
+Expected diagnostics are asserted in src/internal/lsp/tests/regressions_test.go (stable fixture).
+Keep line positions stable.
+*/
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+loki.relabel "label" {
+  forward_to = []
+
+  // `loki.relabel/rule` can be duplicated.
+  rule {}
+  rule {}
+}
+
+discovery.process "label" {
+  discover_config {}
+
+  discover_config {}
+}
+
+
+loki.relabel "keep_error_only" {
+  forward_to = []
+}
+
+
+loki.relabel "keep_error_only" {
+  forward_to = []
+}
+
+local.file_match "application_logs" {
+  path_targets = []
+  path_targets = []
+}
