@@ -1,7 +1,7 @@
 /* Must return 2 errors:
 - 12:6: missing ',' in expression list
 - 26:1: expected }, got EOF
-- Ligne 33: ligne imbriquées
+- 33: nested list
 */
 
 local.file_match "application_logs" {

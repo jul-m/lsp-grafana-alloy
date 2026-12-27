@@ -8,6 +8,9 @@ import (
 
 const serverName = "lsp-grafana-alloy"
 
+// Version is the server version, set at link time with -ldflags "-X".
+var Version = "dev"
+
 // Handler holds all LSP state and implements protocol.Handler.
 type Handler struct {
 	store    *store
@@ -27,6 +30,7 @@ func NewHandler() *Handler {
 		Initialize:                      h.initialize,
 		Initialized:                     h.initialized,
 		WorkspaceDidChangeConfiguration: h.didChangeConfiguration,
+		WorkspaceDidChangeWatchedFiles:  h.didChangeWatchedFiles,
 		Shutdown:                        h.shutdown,
 		Exit:                            h.exit,
 		TextDocumentDidOpen:             h.didOpen,
@@ -70,7 +74,7 @@ func (h *Handler) initialize(ctx *glsp.Context, params *protocol.InitializeParam
 		Capabilities: capabilities,
 		ServerInfo: &protocol.InitializeResultServerInfo{
 			Name:    serverName,
-			Version: new("0.1.0"),
+			Version: ptr(Version),
 		},
 	}, nil
 }

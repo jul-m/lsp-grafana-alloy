@@ -126,6 +126,12 @@ func (e *WasmEndpoint) dispatch(method string, rawParams json.RawMessage) (any, 
 			return nil, nil, err
 		}
 		return nil, e.handler.didChangeConfiguration(nil, &p), nil
+	case "workspace/didChangeWatchedFiles":
+		p, err := decodeParams[protocol.DidChangeWatchedFilesParams](rawParams)
+		if err != nil {
+			return nil, nil, err
+		}
+		return nil, e.handler.didChangeWatchedFiles(nil, &p), nil
 	case "shutdown":
 		return nil, e.handler.shutdown(nil), nil
 	case "exit":

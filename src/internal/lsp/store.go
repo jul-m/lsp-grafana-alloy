@@ -2,6 +2,9 @@
 package lsp
 
 import (
+	neturl "net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -18,6 +21,22 @@ type document struct {
 	analysis *parser.Analysis
 }
 
+// schemaAt returns the semantic schema at a position, including the declares and imports in scope.
+func (d *document) schemaAt(line, char int) parser.SemanticSchema {
+	if d != nil && d.analysis != nil && d.analysis.Schema != nil {
+		return parser.SchemaAt(d.analysis.Schema, parser.Position{Line: line, Character: char})
+	}
+	return parser.NewGeneratedSemanticSchema()
+}
+
+// modulesAt returns the declares and imports visible from a position.
+func (d *document) modulesAt(line, char int) *parser.ModuleContext {
+	if d == nil || d.analysis == nil {
+		return nil
+	}
+	return d.analysis.Modules.At(line, char)
+}
+
 // store manages open documents.
 type store struct {
 	mu   sync.RWMutex
@@ -28,11 +47,49 @@ func newStore() *store {
 	return &store{docs: make(map[string]*document)}
 }
 
+// moduleResolver loads an imported file or directory, preferring open documents over the disk.
+// It must not take s.mu: it is called while set holds the write lock.
+func (s *store) moduleResolver(importer, target string) parser.ImportedModule {
+	name := target
+	if !filepath.IsAbs(name) && !hasDriveLetter(name) {
+		name = filepath.Join(filepath.Dir(importer), name)
+	}
+	name = filepath.Clean(name)
+	module := parser.ImportedModule{Path: name}
+
+	filenames := []string{name}
+	// Like Alloy, a directory import takes its own *.alloy files without recursing.
+	if entries, err := os.ReadDir(name); err == nil {
+		filenames = filenames[:0]
+		for _, entry := range entries {
+			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".alloy") {
+				filenames = append(filenames, filepath.Join(name, entry.Name()))
+			}
+		}
+	}
+	for _, filename := range filenames {
+		if content, ok := s.readModuleFile(filename); ok {
+			module.Files = append(module.Files, parser.ModuleSource{Filename: filename, Content: content})
+		}
+	}
+	return module
+}
+
+func (s *store) readModuleFile(filename string) (string, bool) {
+	for uri, doc := range s.docs {
+		if filepath.Clean(uriToFilename(uri)) == filename {
+			return doc.text, true
+		}
+	}
+	data, err := os.ReadFile(filename)
+	return string(data), err == nil
+}
+
 func (s *store) set(uri, text string, version int32) *document {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	filename := uriToFilename(uri)
-	analysis := parser.Analyze(filename, text, parser.NewGeneratedSemanticSchema())
+	analysis := parser.AnalyzeWithResolver(filename, text, parser.NewGeneratedSemanticSchema(), s.moduleResolver)
 	f := analysis.File
 
 	doc := &document{uri: uri, text: text, version: version, file: f, analysis: analysis}
@@ -55,10 +112,45 @@ func (s *store) get(uri string) (*document, bool) {
 
 // uriToFilename extracts a filename hint from a URI.
 func uriToFilename(uri string) string {
-	if strings.HasPrefix(uri, "file://") {
-		return strings.TrimPrefix(uri, "file://")
+	if !strings.HasPrefix(uri, "file://") {
+		return uri
 	}
-	return uri
+	name := strings.TrimPrefix(uri, "file://")
+	if decoded, err := neturl.PathUnescape(name); err == nil {
+		name = decoded
+	}
+	// "/c:/dir/file" (Windows drive URI) -> "c:/dir/file".
+	if strings.HasPrefix(name, "/") && hasDriveLetter(name[1:]) {
+		name = name[1:]
+	}
+	return name
+}
+
+// hasDriveLetter detects Windows paths explicitly: the WASM build runs with Unix path rules, where
+// filepath does not know them.
+func hasDriveLetter(name string) bool {
+	return len(name) >= 2 && name[1] == ':' && (name[0]|0x20) >= 'a' && (name[0]|0x20) <= 'z'
+}
+
+// dependents returns the open documents, other than uri, that import the file at uri or its directory.
+func (s *store) dependents(uri string) []*document {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	target := filepath.Clean(uriToFilename(uri))
+	dir := filepath.Dir(target)
+	var out []*document
+	for otherURI, doc := range s.docs {
+		if otherURI == uri || doc.analysis == nil {
+			continue
+		}
+		for _, imported := range doc.analysis.Modules.ImportPaths() {
+			if imported == target || imported == dir {
+				out = append(out, doc)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // wordAt returns the word (identifier) at the given line/character in text.

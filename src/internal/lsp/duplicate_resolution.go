@@ -130,24 +130,3 @@ func findBlockByContextPathAtPosition(blocks []parser.Block, contextPath []strin
 
 	return parser.Block{}, false
 }
-
-// findBlockByContextPath resolves the first block matching the full context path.
-func findBlockByContextPath(blocks []parser.Block, contextPath []string) (parser.Block, bool) {
-	if len(contextPath) == 0 {
-		return parser.Block{}, false
-	}
-
-	for _, block := range blocks {
-		if block.Name != contextPath[0] {
-			continue
-		}
-		if len(contextPath) == 1 {
-			return block, true
-		}
-		if child, ok := findBlockByContextPath(block.Children, contextPath[1:]); ok {
-			return child, true
-		}
-	}
-
-	return parser.Block{}, false
-}

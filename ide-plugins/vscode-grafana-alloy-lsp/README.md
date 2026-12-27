@@ -1,130 +1,68 @@
-# Grafana Alloy Language Server Extension
+# Grafana Alloy LSP for VS Code (Community)
 
-VS Code extension providing rich LSP (Language Server Protocol) support for Grafana Alloy configuration files.
+Language support for [Grafana Alloy](https://github.com/grafana/alloy) configuration files (`.alloy`), backed by
+the [lsp-grafana-alloy](https://github.com/jul-m/lsp-grafana-alloy) language server. This is an unofficial
+project, not affiliated with or endorsed by Grafana Labs.
 
 ## Features
 
-- **Syntax Highlighting**: Full syntax support for `.alloy` files
-- **Diagnostics**: Real-time error/warning reporting
-- **Completion**: Intelligent suggestions for Alloy components, builtin functions, and attributes
-- **Hover Documentation**: Inline documentation for components and attributes
-- **Navigation**: Go to definition, find references, document symbols
-- **Code Actions**: Quick fixes for common typos (Levenshtein-based suggestions)
-- **Formatting**: Automatic code formatting via `alloy fmt` CLI or library fallback
-- **Semantic Tokens**: Advanced syntax highlighting with semantic analysis
+- **Diagnostics:** syntax, structure, duplicates, required arguments, types, enums and references.
+- **Completion and hover:** components, blocks, arguments, exports, standard library functions and constants, with
+  links to the Alloy documentation.
+- **Modules:** custom components from `declare` and `import.file`, checked and navigable across files.
+- **Navigation:** go to definition, find references, code lenses and document symbols.
+- **Quick fixes** for common errors, such as missing arguments, unquoted strings and duplicates.
+- **Formatting** with the official Alloy syntax printer. The `alloy` binary is not needed.
+- **Syntax highlighting.**
 
-## WASM Runtime Support
-
-This extension is WASM-only in all environments:
-
-- **Desktop (Node host)**: runs the LSP bridge over stdio, backed by `lsp-parser.wasm`
-- **Web**: uses the same `lsp-parser.wasm` artifact
+Modules imported with `import.git`, `import.http` or `import.string` are not loaded: their components are accepted
+without checks.
 
 ## Installation
 
-1. Build the extension:
-   ```bash
-   npm install
-   npm run build
-   ```
-
-2. Package the extension:
-   ```bash
-   vsce package
-   ```
-
-3. Install from `.vsix` file or publish to VS Code Marketplace
-
-## Development
-
-### Prerequisites
-- Node.js 16+
-- TypeScript 5.0+
-- VS Code 1.80.0+
-
-### Setup
+Download the `.vsix` file from the [releases page](https://github.com/jul-m/lsp-grafana-alloy/releases), or
+[build it](#building). Then run **Extensions: Install from VSIX...** in VS Code, or:
 
 ```bash
-npm install
-npm run update:wasm -- ../..
+code --install-extension vscode-grafana-alloy-lsp-<version>.vsix
 ```
 
-This copies the compiled artifacts from the backend repository (`lsp-grafana-alloy`, the parent of `ide-plugins/`) into the local [wasm](wasm) folder, which is the canonical source for this repository. Run `make wasm` in the backend first if the artifacts are stale.
-
-### Compilation
+Versions before 0.4.0 used another publisher ID. Remove them first:
 
 ```bash
-# Compile TypeScript
-npm run compile
-
-# Watch mode (auto-recompile)
-npm run watch
-
-# Full build (compile + webpack for web)
-npm run build
+code --uninstall-extension grafana.vscode-grafana-alloy-lsp
 ```
 
-### Testing
+VS Code for the Web is experimental. Imported modules cannot be read from disk there, so only modules open in the
+editor are resolved.
+
+## Building
+
+You need Go (see the root `go.mod`) and Node.js 24.5 or later. From this directory:
 
 ```bash
-npm test
+npm ci
+npm run package    # builds the language server and the extension, then writes the .vsix file
 ```
 
-### Debugging
+| Command | Purpose |
+|---|---|
+| `npm run compile` | Compile TypeScript and refresh the WebAssembly server from the repository root |
+| `npm run build` | Clean build, including the web bundle |
+| `npm run verify` | Check that the build output is complete |
+| `npm test` | Compile, then run the tests in a downloaded VS Code |
 
-- Desktop: Press `F5` to launch Extension Host
-- Web: Use "Extension (Web)" debug configuration
+`ALLOY_TEST_GREP=<pattern>` limits `npm test` to matching tests.
 
-## Architecture
+## Troubleshooting
 
-```
-vscode-grafana-alloy-lsp/
-├── src/
-│   ├── node/extension.ts       # Node runtime entry point
-│   └── web/extension.ts        # Web runtime entry point
-├── wasm/                       # Canonical checked-in or locally synced WASM source artifacts
-├── dist/
-│   ├── node/
-│   │   ├── extension.js        # Compiled Node extension
-│   │   └── wasm-lsp-server.js  # Node stdio bridge backed by WASM
-│   └── web/
-│       ├── extension.js        # Bundled web extension
-│       └── wasm/               # WASM artifacts
-├── syntaxes/
-│   └── grafana-alloy.tmLanguage.json   # TextMate grammar
-└── language-configuration.json # Language rules
-```
+Logs are in the **Grafana Alloy LSP** output channel. Start VS Code with these environment variables for more
+detail:
 
-## Updating WASM Artifacts
-
-Place the compiled files here:
-
-- [wasm/lsp-parser.wasm](wasm/lsp-parser.wasm)
-- [wasm/wasm_exec.js](wasm/wasm_exec.js)
-
-Recommended update command:
-
-```bash
-npm run update:wasm -- ../..
-```
-
-Then rebuild:
-
-```bash
-npm run build
-```
-
-The build copies from local [wasm](wasm) into `dist/web/wasm`. The backend repo lookup is kept only as a fallback for developer convenience.
-
-## Formatting
-
-Formatting is provided through the WASM-backed LSP server in every environment.
+- `ALLOY_LSP_DEBUG=1` logs every message exchanged with the server, including file contents.
+- `ALLOY_LSP_LOG_FILE=<path>` also writes the server log to a file.
 
 ## License
 
-Apache License 2.0 — See LICENSE file
-
-## Related
-
-- [Grafana Alloy](https://github.com/grafana/alloy)
-- [LSP Server Source](../../)
+[Apache License 2.0](https://github.com/jul-m/lsp-grafana-alloy/blob/main/LICENSE). Grafana and Alloy are
+trademarks of Grafana Labs.

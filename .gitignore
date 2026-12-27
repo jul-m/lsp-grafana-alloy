@@ -3,9 +3,7 @@
 /generate-alloy-registry
 lsp-parser.wasm
 wasm_exec.js
-
-# Generator cache
-src/cmd/generate-alloy-registry/repeatability_cache.json
+/release/
 
 # Node (legacy TypeScript tooling)
 node_modules/

@@ -11,8 +11,14 @@ func structureDiagnostics(file *File, schema SemanticSchema) []Diagnostic {
 	}
 	out := make([]Diagnostic, 0, 64)
 	out = append(out, topLevelDuplicateDiagnostics(file.Blocks, schema)...)
+	walkBlocks(file.Blocks, nil, func(block Block, path []string) {
+		if block.Name == "declare" {
+			out = append(out, topLevelDuplicateDiagnostics(block.Children, SchemaAt(schema, block.NameRange.Start))...)
+		}
+	})
 
 	walkBlocks(file.Blocks, nil, func(block Block, path []string) {
+		schema := SchemaAt(schema, block.NameRange.Start)
 		componentName, scopeKey := scopeForPath(path)
 
 		if len(path) == 1 {
@@ -27,6 +33,8 @@ func structureDiagnostics(file *File, schema SemanticSchema) []Diagnostic {
 					}
 					out = append(out, Diagnostic{Severity: 1, Message: msg, Range: block.NameRange})
 				}
+			} else if ns, member, ok := ModuleContextOf(schema).UnknownInNamespace(block.Name); ok {
+				out = append(out, Diagnostic{Severity: 1, Message: "unknown component '" + member + "' in module '" + ns + "'", Range: block.NameRange})
 			} else {
 				out = append(out, Diagnostic{Severity: 1, Message: "invalid block type: " + block.Name, Range: block.NameRange})
 			}

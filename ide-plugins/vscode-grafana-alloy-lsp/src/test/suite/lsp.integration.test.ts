@@ -1,5 +1,6 @@
 import * as assert from 'assert';
 import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { ChildProcessWithoutNullStreams, spawn } from 'child_process';
@@ -222,6 +223,110 @@ suite('WASM LSP Bridge Integration', () => {
 		}
 		connection.dispose();
 		child.kill();
+	});
+
+	test('imported custom components should be validated, hovered and navigable across files', async () => {
+		const modulesDir = path.resolve(workspaceRoot, '../..', 'examples', 'modules');
+		const mainPath = path.join(modulesDir, 'main.alloy');
+		const modulePath = path.join(modulesDir, 'monitoring-tools.alloy');
+		assert.ok(fs.existsSync(mainPath) && fs.existsSync(modulePath), 'modules fixtures must exist on disk');
+		const mainText = fs.readFileSync(mainPath, 'utf8');
+		const moduleText = fs.readFileSync(modulePath, 'utf8');
+		const mainUri = pathToFileURL(mainPath).toString();
+		const moduleUri = pathToFileURL(modulePath).toString();
+
+		for (const [uri, text] of [[moduleUri, moduleText], [mainUri, mainText]]) {
+			await connection.sendNotification('textDocument/didOpen', {
+				textDocument: { uri, languageId: 'alloy', version: 1, text },
+			});
+		}
+		const lastDiagnostics = (uri: string) => [...diagnosticsNotifications].reverse().find((n) => n.uri === uri);
+		const deadline = Date.now() + 10000;
+		while (!(lastDiagnostics(mainUri) && lastDiagnostics(moduleUri)) && Date.now() < deadline) {
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		}
+
+		for (const uri of [mainUri, moduleUri]) {
+			const last = lastDiagnostics(uri);
+			assert.ok(last, `diagnostics should be published for ${uri}`);
+			assert.deepStrictEqual(
+				last.diagnostics.map((d: any) => d.message),
+				[],
+				`no diagnostics expected for ${uri}`
+			);
+		}
+
+		const position = findPositionBySubstring(mainText, 'acme.monitoring_tools "default"', 8);
+		const hover = await connection.sendRequest('textDocument/hover', {
+			textDocument: { uri: mainUri },
+			position,
+		});
+		const value = hoverMarkdownValue(hover);
+		assert.ok(value.includes('Custom component'), 'hover should describe the custom component');
+		assert.ok(value.includes('forward_to'), 'hover should list the module arguments');
+
+		const definition: any = await connection.sendRequest('textDocument/definition', {
+			textDocument: { uri: mainUri },
+			position,
+		});
+		const target = Array.isArray(definition) ? definition[0] : definition;
+		assert.ok(target && String(target.uri).endsWith('monitoring-tools.alloy'), 'definition should point into the imported module');
+	});
+
+	test('modules imported inside a declare should resolve and follow changes on disk', async () => {
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'alloy-modules-'));
+		try {
+			const modulePath = path.join(dir, 'math.alloy');
+			const mainUri = pathToFileURL(path.join(dir, 'main.alloy')).toString();
+			const text = 'declare "outer" {\n\timport.file "math" {\n\t\tfilename = "math.alloy"\n\t}\n\n\tmath.add "x" {}\n}\n';
+			const waitForMessages = async (expected: string[]) => {
+				const deadline = Date.now() + 10000;
+				let messages: string[] | undefined;
+				while (Date.now() < deadline) {
+					messages = [...diagnosticsNotifications].reverse().find((n) => n.uri === mainUri)
+						?.diagnostics.map((d: any) => d.message);
+					if (JSON.stringify(messages) === JSON.stringify(expected)) {
+						return;
+					}
+					await new Promise((resolve) => setTimeout(resolve, 50));
+				}
+				assert.deepStrictEqual(messages, expected);
+			};
+
+			fs.writeFileSync(modulePath, 'declare "add" {}\n');
+			await connection.sendNotification('textDocument/didOpen', {
+				textDocument: { uri: mainUri, languageId: 'alloy', version: 1, text },
+			});
+			await waitForMessages([]);
+
+			fs.writeFileSync(modulePath, 'declare "sub" {}\n');
+			await connection.sendNotification('workspace/didChangeWatchedFiles', {
+				changes: [{ uri: pathToFileURL(modulePath).toString(), type: 2 }],
+			});
+			await waitForMessages(["unknown component 'add' in module 'math'"]);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	test('imported module should be read from disk when it is not open in the editor', async () => {
+		const modulesDir = path.resolve(workspaceRoot, '../..', 'examples', 'modules');
+		const mainPath = path.join(modulesDir, 'main.alloy');
+		const mainText = fs.readFileSync(mainPath, 'utf8');
+		const mainUri = pathToFileURL(mainPath).toString();
+		await connection.sendNotification('textDocument/didOpen', {
+			textDocument: { uri: mainUri, languageId: 'alloy', version: 1, text: mainText },
+		});
+
+		const position = findPositionBySubstring(mainText, 'acme.monitoring_tools "default"', 8);
+		const hover = await connection.sendRequest('textDocument/hover', {
+			textDocument: { uri: mainUri },
+			position,
+		});
+		assert.ok(
+			hoverMarkdownValue(hover).includes('Custom component'),
+			'the WASM backend must read the imported module from disk (real fs exposed to Go)'
+		);
 	});
 
 	test('initialize should advertise core LSP capabilities', async () => {

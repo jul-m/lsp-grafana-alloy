@@ -94,6 +94,48 @@ function getWasmDir(): string {
 	return path.resolve(process.cwd(), 'dist', 'web', 'wasm');
 }
 
+// wasm_exec.js only installs a stub `fs` (every call fails with ENOSYS) when none is defined, which
+// prevents the backend from reading imported modules from disk. Expose the real filesystem, with
+// callbacks invoked synchronously: LSP requests enter Go through a synchronous JS call, so an
+// asynchronous fs callback could never be delivered while Go waits for it. Go's stdout/stderr writes
+// stay off fd 1, which carries the JSON-RPC stream.
+function installGoFileSystem(): void {
+	const syncFs = fs as unknown as Record<string, (...args: unknown[]) => unknown>;
+	const goFs: Record<string, unknown> = { constants: fs.constants };
+	const callbackMethods = [
+		'open', 'close', 'read', 'fstat', 'stat', 'lstat', 'readdir', 'readlink',
+		'mkdir', 'rmdir', 'unlink', 'rename', 'ftruncate', 'truncate', 'fsync',
+		'chmod', 'fchmod', 'chown', 'fchown', 'lchown', 'link', 'symlink', 'utimes',
+	];
+	for (const name of callbackMethods) {
+		const impl = syncFs[`${name}Sync`];
+		if (typeof impl !== 'function') {
+			continue;
+		}
+		goFs[name] = (...args: unknown[]) => {
+			const callback = args.pop() as (err: unknown, result?: unknown) => void;
+			let result: unknown;
+			try {
+				result = impl(...args);
+			} catch (err) {
+				callback(err);
+				return;
+			}
+			callback(null, result);
+		};
+	}
+	goFs.writeSync = (fd: number, ...rest: unknown[]) =>
+		syncFs.writeSync(fd === 1 ? 2 : fd, ...rest);
+	goFs.write = (fd: number, buf: Uint8Array, offset: number, length: number, position: number | null, callback: (err: unknown, written?: unknown) => void) => {
+		try {
+			callback(null, syncFs.writeSync(fd === 1 ? 2 : fd, buf, offset, length, position));
+		} catch (err) {
+			callback(err);
+		}
+	};
+	(globalThis as Record<string, unknown>).fs = goFs;
+}
+
 async function bootstrapWasm(globals: WasmGlobals): Promise<void> {
 	const wasmDir = getWasmDir();
 	const wasmExecPath = path.join(wasmDir, 'wasm_exec.js');
@@ -102,6 +144,8 @@ async function bootstrapWasm(globals: WasmGlobals): Promise<void> {
 	if (!fs.existsSync(wasmExecPath) || !fs.existsSync(wasmPath)) {
 		throw new Error(`Missing WASM assets in ${wasmDir}`);
 	}
+
+	installGoFileSystem();
 
 	const wasmExecCode = fs.readFileSync(wasmExecPath, 'utf8');
 	vm.runInThisContext(wasmExecCode, { filename: wasmExecPath });

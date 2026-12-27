@@ -310,6 +310,11 @@ func referenceTargets(doc *document) []referenceTarget {
 				attrs[name] = info
 			}
 		}
+		for _, name := range moduleExportNames(doc, block) {
+			if info, ok := referenceAttrInfo(doc, block, name); ok {
+				attrs[name] = info
+			}
+		}
 		for _, fallbackName := range []string{"receiver", "exports"} {
 			if _, exists := attrs[fallbackName]; exists {
 				continue
@@ -377,6 +382,9 @@ func referenceAttrInfo(doc *document, block parser.Block, attrName string) (type
 		if info, ok := parser.ReferenceAttrInfoForInstance(doc.file.Blocks, doc.text, block.Name, block.Label, attrName); ok {
 			return info, true
 		}
+	}
+	if info, ok := doc.schemaAt(block.NameRange.Start.Line, block.NameRange.Start.Character).ReferenceAttrInfo(block.Name, attrName); ok {
+		return info, true
 	}
 	return parser.ReferenceAttrInfoForComponent(block.Name, attrName)
 }

@@ -35,7 +35,7 @@ var attrPrefixRegex = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_.-]*)\s*$`)
 // It uses duplicate_resolution.go to suppress already-declared items.
 func (h *Handler) attrCompletions(doc *document, contextPath []string, cursorLine, cursorChar int, typed string, lineBeforeCursor string, triggerSuggestCmd *protocol.Command) []protocol.CompletionItem {
 	componentName, scopeKey := scopeForContext(contextPath)
-	attrs := parser.ResolvedAttrsForScope(componentName, scopeKey)
+	attrs := doc.schemaAt(cursorLine, cursorChar).ResolvedAttrsForScope(componentName, scopeKey)
 	if attrs == nil {
 		return nil
 	}
@@ -226,6 +226,22 @@ func topLevelCompletions(doc *document, typed string, lineBeforeCursor string, l
 			continue
 		}
 		appendItem(name, meta)
+	}
+
+	modules := doc.modulesAt(line, char)
+	for _, name := range modules.Names() {
+		comp, ok := modules.Lookup(name)
+		if !ok {
+			continue
+		}
+		appendItem(name, parser.TopLevelBlockCatalogInfo{
+			Kind: parser.TopLevelBlockComponent,
+			Meta: types.ComponentInfo{
+				Detail:    customComponentSummary(comp),
+				Doc:       customComponentDoc(comp),
+				LabelHint: "label",
+			},
+		})
 	}
 
 	return items

@@ -12,6 +12,10 @@ type Analysis struct {
 	Stages              []AnalysisStage
 	SemanticDiagnostics []Diagnostic
 	Diagnostics         []Diagnostic
+	// Schema is the schema used by the semantic stages, including custom components.
+	Schema SemanticSchema
+	// Modules lists declares and imports visible from the analyzed file.
+	Modules *ModuleContext
 }
 
 // Analyze runs the complete parser pipeline:
@@ -20,11 +24,23 @@ type Analysis struct {
 //  3. type resolution
 //  4. reference resolution
 func Analyze(filename, content string, schema SemanticSchema) *Analysis {
+	return AnalyzeWithResolver(filename, content, schema, nil)
+}
+
+// AnalyzeWithResolver is Analyze with imported modules loaded through resolver.
+// Local declares are always known; a nil resolver leaves imports unresolved (lenient).
+func AnalyzeWithResolver(filename, content string, schema SemanticSchema, resolver ModuleResolver) *Analysis {
 	file := Parse(filename, content)
 	analysis := &Analysis{File: file}
 
 	if file == nil {
 		return analysis
+	}
+
+	if schema != nil {
+		analysis.Modules = BuildModuleContext(parseIgnoringErrorLines(file, filename, content), filename, content, resolver)
+		schema = NewModuleSchema(schema, analysis.Modules)
+		analysis.Schema = schema
 	}
 
 	analysis.addStage("alloy-parse", file.Diagnostics)

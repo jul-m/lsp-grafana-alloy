@@ -11,11 +11,8 @@ dist/**/*.map
 dist/**/*.d.ts
 .gitignore
 .vscodeignore
+AGENTS.md
 tsconfig.json
 verify-build.js
-verify-build-wasm.js
-patch_string.py
-patch_end.py
-lsp-server
 webpack.config.js
 package-lock.json

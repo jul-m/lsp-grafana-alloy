@@ -60,6 +60,11 @@ func walkBlocks(blocks []Block, path []string, fn func(block Block, path []strin
 		copy(nextPath, path)
 		nextPath = append(nextPath, block.Name)
 		fn(block, nextPath)
+		if block.Name == "declare" {
+			// A declare body is a module scope: its children behave like top-level blocks.
+			walkBlocks(block.Children, nil, fn)
+			continue
+		}
 		walkBlocks(block.Children, nextPath, fn)
 	}
 }
@@ -72,7 +77,7 @@ func attributeContexts(file *File, schema SemanticSchema) []attributeContext {
 	out := make([]attributeContext, 0, 64)
 	walkBlocks(file.Blocks, nil, func(block Block, path []string) {
 		componentName, scopeKey := scopeForPath(path)
-		attrs := schema.ResolvedAttrsForScope(componentName, scopeKey)
+		attrs := SchemaAt(schema, block.NameRange.Start).ResolvedAttrsForScope(componentName, scopeKey)
 		if attrs == nil {
 			return
 		}

@@ -35,6 +35,17 @@ func contextPathInParserFile(file *parser.File, cursorLine, cursorChar int) []st
 		return nil
 	}
 	path, _ := contextPathInParserBlocks(file.Blocks, cursorLine, cursorChar)
+	return stripDeclarePrefix(path)
+}
+
+// stripDeclarePrefix makes a path relative to the innermost enclosing declare:
+// the body of a declare is a module scope that behaves like the top level.
+func stripDeclarePrefix(path []string) []string {
+	for i := len(path) - 1; i >= 0; i-- {
+		if path[i] == "declare" {
+			return path[i+1:]
+		}
+	}
 	return path
 }
 
@@ -66,6 +77,10 @@ func contextPathInParserBlocks(blocks []parser.Block, cursorLine, cursorChar int
 // It delegates to forEachBrace so that braces inside strings or comments are
 // correctly ignored.
 func inferBlockContextFromEmptyBlock(text string, cursorLine, cursorChar int) []string {
+	return stripDeclarePrefix(inferBlockContextFromEmptyBlockRaw(text, cursorLine, cursorChar))
+}
+
+func inferBlockContextFromEmptyBlockRaw(text string, cursorLine, cursorChar int) []string {
 	lines := strings.Split(text, "\n")
 	if cursorLine < 0 || cursorLine >= len(lines) {
 		lspDebugf("inferBlockContextFromEmptyBlock: cursor out of range (line=%d, len=%d)", cursorLine, len(lines))

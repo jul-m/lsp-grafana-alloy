@@ -11,7 +11,8 @@ export function getBaseClientOptions(outputChannel: vscode.OutputChannel | undef
 			fileEvents: vscode.workspace.createFileSystemWatcher('**/*.alloy'),
 		},
 		markdown: {
-			isTrusted: true,
+			// Hovers include text from user modules: never let it carry `command:` links.
+			isTrusted: false,
 			supportHtml: true,
 		},
 	};

@@ -18,6 +18,17 @@ var CustomComponentAttrs = map[string]map[string]map[string]types.AttrInfo{
 			"write_to":          {Doc: "Forward traces to otelcol.* components"},
 		},
 	},
+	"loki.process": {
+		"stage.truncate": {
+			"rule": {Doc: "Defines a truncation rule.", DocURL: "https://grafana.com/docs/alloy/latest/reference/components/loki/loki.process/#rule", IsBlock: true, Repeatable: true, Required: true},
+		},
+		"stage.truncate/rule": {
+			"limit":       {Doc: "Maximum length before truncating.", TypeName: "`string`", DefaultVal: "`\"\"`", Required: true},
+			"source_type": {Doc: "Source location of the data to truncate.", TypeName: "`string`", DefaultVal: "`\"line\"`", EnumValues: []string{"\"line\"", "\"label\"", "\"structured_metadata\"", "\"extracted\""}},
+			"sources":     {Doc: "Sources of the data to truncate. If empty, will truncate all.", TypeName: "`list(string)`"},
+			"suffix":      {Doc: "Suffix to append to truncated values.", TypeName: "`string`"},
+		},
+	},
 	"loki.relabel": {
 		"": {
 			"rule": {Doc: "Relabeling rules to apply to received log entries.", IsBlock: true, Repeatable: true},
@@ -69,5 +80,13 @@ var CustomMapArgumentKeys = map[string]map[string][]types.MapArgumentKeyInfo{
 				Description:  "Glob pattern excluding files from __path__.",
 			},
 		},
+	},
+}
+
+// CustomRemovedAttrs lists attributes wrongly attributed to a scope by the docs generator
+// (nested `####` sections folded into their parent). They are dropped after merging.
+var CustomRemovedAttrs = map[string]map[string][]string{
+	"loki.process": {
+		"stage.truncate": {"limit", "source_type", "sources", "suffix"},
 	},
 }

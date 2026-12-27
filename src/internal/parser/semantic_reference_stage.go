@@ -11,6 +11,7 @@ func referenceResolutionDiagnostics(file *File, text string, schema SemanticSche
 	edges := BuildReferenceEdgeMap(file, text, schema)
 	out := make([]Diagnostic, 0, len(contexts))
 	for _, ctx := range contexts {
+		schema := SchemaAt(schema, ctx.attr.NameRange.Start)
 		rhs, rhsRange, ok := AttributeValueAndRange(text, ctx.attr)
 		if !ok || strings.TrimSpace(rhs) == "" {
 			continue
