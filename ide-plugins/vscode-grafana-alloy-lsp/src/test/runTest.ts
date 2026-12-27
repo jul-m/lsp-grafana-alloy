@@ -1,22 +1,26 @@
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { runTests } from '@vscode/test-electron';
 
 async function main() {
+	// VS Code creates a Unix socket in the profile directory; macOS limits its path to 103 characters,
+	// which the default location under .vscode-test/ exceeds in deep checkouts.
+	const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'alloy-vsc-'));
+	let exitCode = 0;
 	try {
-		// The folder containing the Extension Manifest package.json
-		// Passed to `--extensionDevelopmentPath`
-		const extensionDevelopmentPath = path.resolve(__dirname, '../../');
-
-		// The path to test runner
-		// Passed to --extensionTestsPath
-		const extensionTestsPath = path.resolve(__dirname, './suite');
-
-		// Download VS Code, unzip it and run the integration test
-		await runTests({ extensionDevelopmentPath, extensionTestsPath });
+		await runTests({
+			extensionDevelopmentPath: path.resolve(__dirname, '../../'),
+			extensionTestsPath: path.resolve(__dirname, './suite'),
+			launchArgs: ['--disable-extensions', `--user-data-dir=${userDataDir}`],
+		});
 	} catch (err) {
-		console.error('Failed to run tests');
-		process.exit(1);
+		console.error('Failed to run tests:', err);
+		exitCode = 1;
+	} finally {
+		fs.rmSync(userDataDir, { recursive: true, force: true });
 	}
+	process.exit(exitCode);
 }
 
-main();
+void main();

@@ -81,6 +81,17 @@ suite('Alloy Extension Test Suite', () => {
 		);
 	}
 
+	test('Every contributed command is registered', async () => {
+		const doc = await openExampleFile('valid-basic.alloy');
+		await waitForProviderReady(doc);
+		const extension = vscode.extensions.all.find((ext) => ext.packageJSON.name === 'vscode-grafana-alloy-lsp');
+		assert.ok(extension, 'the extension under test must be installed');
+		const contributed: { command: string }[] = extension.packageJSON.contributes.commands ?? [];
+		const registered = await vscode.commands.getCommands(true);
+		for (const command of ['alloy.showReferences', ...contributed.map((entry) => entry.command)]) {
+			assert.ok(registered.includes(command), `${command} is not registered`);
+		}
+	});
 
 	test('Typing a prefix after the 314-331 block in complex-config keeps stage completions available', async () => {
 		const doc = await openExampleFile('complex-config.alloy');
@@ -250,7 +261,7 @@ suite('Alloy Extension Test Suite', () => {
 	}
 
 	test('Extension should be initialized', async () => {
-		const ext = vscode.extensions.getExtension('grafana.vscode-grafana-alloy-lsp');
+		const ext = vscode.extensions.getExtension('jul-m.vscode-grafana-alloy-lsp');
 		assert.ok(ext, 'Extension should be installed');
 
 		await ext!.activate();
@@ -259,7 +270,7 @@ suite('Alloy Extension Test Suite', () => {
 
 	test('Language mode should be registered', () => {
 		const alloyMode = vscode.extensions.all.find(
-			e => e.id === 'grafana.vscode-grafana-alloy-lsp'
+			e => e.id === 'jul-m.vscode-grafana-alloy-lsp'
 		);
 		assert.ok(alloyMode, 'Grafana Alloy extension should exist');
 	});
@@ -1342,15 +1353,19 @@ suite('Alloy Extension Test Suite', () => {
 				);
 
 				const beforeAccept = editor!.document.lineAt(entry.index).text;
-				await vscode.commands.executeCommand('acceptSelectedSuggestion');
-				const afterAccept = editor!.document.lineAt(entry.index).text;
+				// The suggest widget opens asynchronously and ignores the accept command until it is visible.
+				const afterAccept = await withRetries(async () => {
+					await vscode.commands.executeCommand('acceptSelectedSuggestion');
+					const text = editor!.document.lineAt(entry.index).text;
+					assert.notStrictEqual(
+						text,
+						beforeAccept,
+						`acceptSelectedSuggestion did not change line ${entry.index + 1}; suggest widget likely not usable in real UI path`
+					);
+					return text;
+				});
 				proofLog(`quoted-empty-accept-line-${entry.index + 1}`, { before: beforeAccept, after: afterAccept });
 
-				assert.notStrictEqual(
-					afterAccept,
-					beforeAccept,
-					`acceptSelectedSuggestion did not change line ${entry.index + 1}; suggest widget likely not usable in real UI path`
-				);
 				assert.ok(
 					!afterAccept.includes('""'),
 					`line ${entry.index + 1} still contains empty quotes after accepting suggestion: ${afterAccept}`

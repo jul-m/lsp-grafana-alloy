@@ -1,10 +1,19 @@
 {
   "name": "vscode-grafana-alloy-lsp",
-  "displayName": "Grafana Alloy",
-  "description": "VS Code extension with LSP support for Grafana Alloy configuration language",
-  "version": "0.2.0",
-  "publisher": "grafana",
+  "displayName": "Grafana Alloy LSP (Community)",
+  "description": "Unofficial language support for Grafana Alloy: diagnostics, completion, hover, navigation and formatting",
+  "version": "0.4.0",
+  "publisher": "jul-m",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/jul-m/lsp-grafana-alloy/tree/main/ide-plugins/vscode-grafana-alloy-lsp#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jul-m/lsp-grafana-alloy.git",
+    "directory": "ide-plugins/vscode-grafana-alloy-lsp"
+  },
+  "bugs": {
+    "url": "https://github.com/jul-m/lsp-grafana-alloy/issues"
+  },
   "engines": {
     "vscode": "^1.80.0"
   },
@@ -42,20 +51,11 @@
         "scopeName": "source.grafana-alloy",
         "path": "./syntaxes/grafana-alloy.tmLanguage.json"
       }
-    ],
-    "commands": [
-      {
-        "command": "alloy.showFormattingCapability",
-        "title": "Alloy: Show Formatting Capability Info",
-        "description": "Display information about the current formatting backend"
-      }
     ]
   },
   "scripts": {
     "clean": "rimraf dist",
     "compile": "tsc -p ./ && node ./scripts/build-web-worker.js && npm run update:wasm && npm run copy:wasm",
-    "compile:node": "tsc -p ./ --outDir ./dist/node",
-    "compile:web": "tsc -p ./ --outDir ./dist/web",
     "watch": "tsc -p ./ -w",
     "bundle:web": "webpack --mode production --entry ./dist/web/extension.js --output-filename=extension.js --output-path=./dist/web",
     "update:wasm": "node ./scripts/update-wasm-source.js",
@@ -63,22 +63,19 @@
     "build": "npm run clean && npm run compile && npm run bundle:web",
     "pretest": "npm run compile",
     "test": "node ./dist/test/runTest.js",
-    "repro": "npm run compile && node ./dist/test/repro-stale-completion.js",
     "verify": "node ./verify-build.js",
+    "package": "vsce package",
     "vscode:prepublish": "npm run build"
   },
   "devDependencies": {
-    "@types/glob": "^8.1.0",
     "@types/mocha": "^10.0.1",
     "@types/node": "^18.19.0",
     "@types/vscode": "^1.80.0",
-    "@vscode/test-cli": "^0.0.4",
-    "@vscode/test-electron": "^2.3.0",
-    "glob": "^8.1.0",
-    "mocha": "^10.2.0",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
+    "mocha": "^12.0.3",
     "playwright-core": "^1.59.1",
-    "rimraf": "^5.0.0",
-    "ts-loader": "^9.5.0",
+    "rimraf": "^6.1.6",
     "typescript": "^5.2.0",
     "webpack": "^5.89.0",
     "webpack-cli": "^5.1.0"

@@ -1,17 +1,19 @@
+import * as fs from 'fs';
 import * as path from 'path';
 import Mocha = require('mocha');
-import glob = require('glob');
 
 export async function run(): Promise<void> {
 	const mocha = new Mocha({
 		ui: 'tdd',
 		color: true,
 		timeout: 20000,
+		grep: process.env.ALLOY_TEST_GREP,
 	});
 
-	const files = glob.sync('**/*.test.js', { cwd: __dirname });
-	for (const file of files) {
-		mocha.addFile(path.resolve(__dirname, file));
+	for (const file of fs.readdirSync(__dirname)) {
+		if (file.endsWith('.test.js')) {
+			mocha.addFile(path.resolve(__dirname, file));
+		}
 	}
 
 	await new Promise<void>((resolve, reject) => {

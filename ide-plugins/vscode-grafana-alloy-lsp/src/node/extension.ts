@@ -34,7 +34,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
 	const serverModule = path.join(context.extensionPath, 'dist', 'node', 'wasm-lsp-server.js');
 	const wasmDir = path.join(context.extensionPath, 'dist', 'web', 'wasm');
-	const lspDebug = process.env.ALLOY_LSP_DEBUG ?? '1';
+	const lspDebug = process.env.ALLOY_LSP_DEBUG ?? '0';
 	log(`Server module: ${serverModule}`);
 	log(`WASM dir: ${wasmDir}`);
 	log(`LSP bridge debug logging: ${lspDebug}`);
