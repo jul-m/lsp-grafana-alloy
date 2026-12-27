@@ -22,7 +22,7 @@ clients only translate protocol messages.
   `import.git`, `import.http` or `import.string` are not loaded, and their components are accepted without
   checks.
 - Formatting through the Alloy syntax parser and printer.
-- Component metadata generated from the Alloy v1.22.0 sources and documentation, and checked against the
+- Component metadata generated from the Alloy v1.23.0 sources and documentation, and checked against the
   configurations shipped with Alloy.
 
 ## Using the server

@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
+### Changed
+
+- Components, arguments and documentation updated to Alloy v1.23.0.
+
 ## [0.5.0] - 2026-12-27
 
 ### Changed
@@ -42,7 +48,8 @@ First public release, based on Alloy v1.22.0.
 - VS Code extension, packaged as a VSIX. It replaces the unpublished builds with the
   `grafana.vscode-grafana-alloy-lsp` identifier, which must be uninstalled first.
 
-[Unreleased]: https://github.com/jul-m/lsp-grafana-alloy/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/jul-m/lsp-grafana-alloy/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/jul-m/lsp-grafana-alloy/releases/tag/v0.6.0
 [0.5.0]: https://github.com/jul-m/lsp-grafana-alloy/releases/tag/v0.5.0
 [0.4.1]: https://github.com/jul-m/lsp-grafana-alloy/releases/tag/v0.4.1
 [0.4.0]: https://github.com/jul-m/lsp-grafana-alloy/releases/tag/v0.4.0
