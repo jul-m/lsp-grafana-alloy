@@ -1,6 +1,9 @@
 package parser
 
-import "strings"
+import (
+	"strings"
+	"sync/atomic"
+)
 
 // AttributeValueAndRange extracts and trims an attribute RHS using parser-provided ranges.
 func AttributeValueAndRange(text string, attr Attribute) (string, Range, bool) {
@@ -9,7 +12,7 @@ func AttributeValueAndRange(text string, attr Attribute) (string, Range, bool) {
 		return "", Range{}, false
 	}
 
-	lines := strings.Split(text, "\n")
+	lines := splitLines(text)
 	if valueRange.Start.Line >= len(lines) || valueRange.End.Line >= len(lines) {
 		return "", Range{}, false
 	}
@@ -32,6 +35,25 @@ func AttributeValueAndRange(text string, attr Attribute) (string, Range, bool) {
 	}
 
 	return raw, valueRange, true
+}
+
+// lastSplit keeps the lines of the last text: analyzing a document reads all its values one by one.
+var lastSplit atomic.Pointer[struct {
+	text  string
+	lines []string
+}]
+
+// splitLines returns the lines of text. The result is shared and must not be modified.
+func splitLines(text string) []string {
+	if last := lastSplit.Load(); last != nil && last.text == text {
+		return last.lines
+	}
+	split := &struct {
+		text  string
+		lines []string
+	}{text, strings.Split(text, "\n")}
+	lastSplit.Store(split)
+	return split.lines
 }
 
 func attributeRHSFromAttrRange(lines []string, attrRange Range) (string, Range, bool) {

@@ -1,0 +1,115 @@
+name: New Alloy version
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Alloy release to update to, for example v1.23.0 (defaults to the latest)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Detect and test a new Alloy release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          submodules: true
+
+      - name: Find the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCED: ${{ inputs.version }}
+        run: |  # shell
+          # Compare the latest Alloy release with the submodule
+          tag="${FORCED:-$(gh api repos/grafana/alloy/releases/latest --jq .tag_name)}"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected Alloy release name: $tag"
+            exit 1
+          fi
+          branch="feat/alloy-${tag#v}"
+          if [[ "$(gh api "repos/grafana/alloy/commits/$tag" --jq .sha)" == "$(git rev-parse HEAD:submodules/alloy)" ]]; then
+            echo "Already on Alloy $tag."
+          elif git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "$branch already exists."
+          else
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Go
+        if: steps.release.outputs.tag != ''
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Update the project
+        if: steps.release.outputs.tag != ''
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: scripts/update-alloy.sh "$TAG"
+
+      # A failure still opens the pull request, as a draft, so that it can be fixed there.
+      - name: Test
+        id: test
+        if: steps.release.outputs.tag != ''
+        continue-on-error: true
+        run: |  # shell
+          # Run the backend tests, including the configurations shipped with this Alloy release
+          make check test 2>&1 | tee "$RUNNER_TEMP/tests.log"
+
+      # The changelog is pushed after the pull request is opened: pr-ready.yml would otherwise create a run that
+      # waits for a manual approval, as GitHub requires for pull requests opened by a workflow.
+      - name: Open the pull request
+        if: steps.release.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          BRANCH: ${{ steps.release.outputs.branch }}
+          PASSED: ${{ steps.test.outcome == 'success' }}
+        run: |  # shell
+          # Push the update, open the pull request and start CI on it
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add README.md src submodules/alloy
+          git commit -m "Update to Alloy $TAG"
+          git push origin "$BRANCH"
+
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "Updates the components, arguments and documentation to [Alloy $TAG](https://github.com/grafana/alloy/releases/tag/$TAG)."
+            echo
+            if [[ "$PASSED" == true ]]; then
+              echo "The backend tests pass, including those on every configuration shipped with this release. Merging publishes a new version."
+            else
+              echo "**The tests fail.** Fix them on this branch, then mark the pull request as ready."
+              echo
+              echo '```'
+              grep -E '^\s*(--- FAIL|[a-z_]+_test\.go|FAIL)' "$RUNNER_TEMP/tests.log" | head -n 60 || tail -n 40 "$RUNNER_TEMP/tests.log"
+              echo '```'
+            fi
+          } > "$body"
+          options=()
+          if [[ "$PASSED" != true ]]; then options+=(--draft); fi
+          gh pr create --base main --head "$BRANCH" --title "Update to Alloy $TAG" --body-file "$body" "${options[@]}"
+
+          git add CHANGELOG.md
+          git commit -m "Add the Alloy update to the changelog"
+          git push origin "$BRANCH"
+          gh workflow run ci.yml --ref "$BRANCH"

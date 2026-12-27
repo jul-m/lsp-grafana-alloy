@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+### Changed
+
+- Documents are analyzed about eight times faster while typing.
+
 ## [0.4.1] - 2026-12-27
 
 ### Changed
@@ -36,6 +42,7 @@ First public release, based on Alloy v1.22.0.
 - VS Code extension, packaged as a VSIX. It replaces the unpublished builds with the
   `grafana.vscode-grafana-alloy-lsp` identifier, which must be uninstalled first.
 
-[Unreleased]: https://github.com/jul-m/lsp-grafana-alloy/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/jul-m/lsp-grafana-alloy/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/jul-m/lsp-grafana-alloy/releases/tag/v0.5.0
 [0.4.1]: https://github.com/jul-m/lsp-grafana-alloy/releases/tag/v0.4.1
 [0.4.0]: https://github.com/jul-m/lsp-grafana-alloy/releases/tag/v0.4.0

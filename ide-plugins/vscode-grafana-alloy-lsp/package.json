@@ -2,7 +2,7 @@
   "name": "vscode-grafana-alloy-lsp",
   "displayName": "Grafana Alloy LSP (Community)",
   "description": "Unofficial language support for Grafana Alloy: diagnostics, completion, hover, navigation and formatting",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "publisher": "jul-m",
   "license": "Apache-2.0",
   "homepage": "https://github.com/jul-m/lsp-grafana-alloy/tree/main/ide-plugins/vscode-grafana-alloy-lsp#readme",
