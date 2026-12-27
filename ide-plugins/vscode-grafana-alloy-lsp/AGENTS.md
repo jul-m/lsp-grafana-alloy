@@ -38,7 +38,7 @@ It does not own Alloy semantic rules.
 - `language-configuration.json`: editor behavior rules.
 - `scripts/update-wasm-source.js`: rebuilds/syncs WASM assets from the backend repo into local `wasm/`.
 - `scripts/copy-wasm-assets.js`: copies canonical local `wasm/` artifacts into generated `dist/web/wasm/`.
-- `webpack.config.js`: bundles the web extension for `webworker` target.
+- `webpack.config.js`: bundles the desktop and web extensions, so that the VSIX has no `node_modules`.
 - `verify-build.js`: smoke-check for compiled outputs and embedded WASM assets.
 - `docs/IMPLEMENTATION.md` and `README.md`: architecture and user documentation; source files and scripts are authoritative when docs drift.
 
@@ -61,7 +61,7 @@ Standard backend-to-extension workflow:
 ## Build And Validation Commands
 - `npm run compile`: TypeScript compile, WASM update, then copy local WASM into `dist/web/wasm`.
 - `npm run watch`: TypeScript watch mode only.
-- `npm run build`: clean, compile, then webpack bundle for web.
+- `npm run build`: clean, compile, then bundle for desktop and web.
 - `npm test`: compile first, then run VS Code extension tests.
 - `npm run verify`: smoke-check compiled outputs and artifact placement.
 - `npm run update:wasm -- ../..`: refresh local canonical WASM assets from the backend repo.

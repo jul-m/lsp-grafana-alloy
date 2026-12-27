@@ -3,6 +3,9 @@ package lsp_test
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jul-m/lsp-grafana-alloy/src/internal/lsp"
@@ -15,6 +18,15 @@ func newEndpoint(t *testing.T) *lsp.WasmEndpoint {
 		t.Fatalf("initialize failed: %v", err)
 	}
 	return ep
+}
+
+// pathURI returns the URI an editor sends for a file, on every operating system.
+func pathURI(path string) string {
+	path = filepath.ToSlash(path)
+	if !strings.HasPrefix(path, "/") {
+		path = "/" + path
+	}
+	return (&url.URL{Scheme: "file", Path: path}).String()
 }
 
 func didOpenDoc(t *testing.T, ep *lsp.WasmEndpoint, uri, text string, version int) {

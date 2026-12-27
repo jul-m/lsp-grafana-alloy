@@ -35,7 +35,7 @@ func writeFiles(t *testing.T, files map[string]string) string {
 }
 
 func fileURIFor(dir, name string) string {
-	return "file://" + filepath.ToSlash(filepath.Join(dir, name))
+	return pathURI(filepath.Join(dir, name))
 }
 
 func notifyWatchedFile(t *testing.T, ep *lsp.WasmEndpoint, uri string) {

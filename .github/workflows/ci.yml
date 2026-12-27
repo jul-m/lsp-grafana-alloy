@@ -146,3 +146,50 @@ jobs:
           # Report the result on the tested commit
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" \
             -f context="Build & Tests Results" -f state="$STATE" -f target_url="$RUN_URL"
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ env.PLUGIN }}/package-lock.json
+
+      - name: Backend tests
+        run: go test ./src/...
+
+      - name: Build the WebAssembly server
+        run: |  # shell
+          # The Makefile needs Unix tools, so build the two files it produces directly
+          GOOS=js GOARCH=wasm go build -o lsp-parser.wasm ./src/cmd/lsp-wasm/
+          cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" .
+
+      - name: Tests in VS Code
+        working-directory: ${{ env.PLUGIN }}
+        env:
+          ALLOY_LSP_SKIP_WASM_BUILD: "1"
+        run: |  # shell
+          # Build the extension and run its tests
+          npm ci
+          npm run build
+          node --network-family-autoselection-attempt-timeout=5000 ./dist/test/runTest.js

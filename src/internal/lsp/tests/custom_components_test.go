@@ -54,7 +54,7 @@ func writeModuleFixture(t *testing.T, main string) (mainURI, modURI string) {
 	if err := os.WriteFile(mainPath, []byte(main), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return "file://" + mainPath, "file://" + modPath
+	return pathURI(mainPath), pathURI(modPath)
 }
 
 const customMainOK = `import.file "acme" {
