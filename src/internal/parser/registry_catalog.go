@@ -188,26 +188,12 @@ func RawAttrsForScope(componentName, scopeKey string) map[string]types.AttrInfo 
 	manual := firstScopeAttrs(componentName, scopeKey, []map[string]map[string]map[string]types.AttrInfo{
 		manualComponentAttrs,
 	})
-	merged := mergeAttrMaps(generated, manual)
-	for _, name := range registry.CustomRemovedAttrs[componentName][leafScope(scopeKey)] {
-		delete(merged, name)
-	}
-	return merged
-}
-
-func leafScope(scopeKey string) string {
-	if idx := strings.LastIndex(scopeKey, "/"); idx >= 0 {
-		return scopeKey[idx+1:]
-	}
-	return scopeKey
+	return mergeAttrMaps(generated, manual)
 }
 
 // ResolvedAttrsForScope is the canonical scope-resolution entrypoint used by parser and LSP layers.
-// It also applies registry-declared nested-block inheritance rules on top of the
-// base scope tree.
 func ResolvedAttrsForScope(componentName, scopeKey string) map[string]types.AttrInfo {
-	base := RawAttrsForScope(componentName, scopeKey)
-	return applyCustomNestedBlockScopePrefixes(componentName, scopeKey, base)
+	return RawAttrsForScope(componentName, scopeKey)
 }
 
 // IsAllowedNestedBlock reports whether blockType is valid under parentScope.
@@ -371,15 +357,9 @@ func scopeAttrs(source map[string]map[string]map[string]types.AttrInfo, componen
 		}
 	}
 
-	// Fallback for deep nested scopes where docs are defined on the leaf block
-	// (for example "stage.match/stage.regex" -> "stage.regex").
-	if idx := strings.LastIndex(scopeKey, "/"); idx >= 0 && idx+1 < len(scopeKey) {
-		leafScope := scopeKey[idx+1:]
-		if scopes, ok := source[componentName]; ok {
-			if attrs, ok := scopes[leafScope]; ok {
-				return cloneAttrMap(attrs)
-			}
-		}
+	// Recursive blocks are only listed once: "stage.match/stage.match/stage.regex" -> "stage.regex".
+	if _, inner, nested := strings.Cut(scopeKey, "/"); nested {
+		return scopeAttrs(source, componentName, inner)
 	}
 
 	return nil
@@ -394,42 +374,6 @@ func cloneAttrMap(in map[string]types.AttrInfo) map[string]types.AttrInfo {
 		out[name] = info
 	}
 	return out
-}
-
-func applyCustomNestedBlockScopePrefixes(componentName, scopeKey string, base map[string]types.AttrInfo) map[string]types.AttrInfo {
-	componentRules, ok := registry.CustomNestedBlockScopePrefixes[componentName]
-	if !ok {
-		return base
-	}
-	prefixes, ok := componentRules[scopeKey]
-	if !ok || len(prefixes) == 0 {
-		return base
-	}
-
-	root := RawAttrsForScope(componentName, "")
-	if root == nil {
-		return base
-	}
-
-	merged := cloneAttrMap(base)
-	if merged == nil {
-		merged = make(map[string]types.AttrInfo)
-	}
-	for _, prefix := range prefixes {
-		for name, info := range root {
-			if !info.IsBlock || !strings.HasPrefix(name, prefix) {
-				continue
-			}
-			if _, exists := merged[name]; exists {
-				continue
-			}
-			merged[name] = info
-		}
-	}
-	if len(merged) == 0 {
-		return nil
-	}
-	return merged
 }
 
 func mergeAttrMaps(base, override map[string]types.AttrInfo) map[string]types.AttrInfo {

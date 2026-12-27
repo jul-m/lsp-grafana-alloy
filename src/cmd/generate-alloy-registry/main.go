@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	_ "embed"
-	"encoding/json"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -14,7 +13,6 @@ import (
 	"go/types"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -143,960 +141,16 @@ type table struct {
 }
 
 type section struct {
-	Name  string
-	Lines []string
+	Heading string
+	Path    []string
+	Lines   []string
 }
-
-type repeatabilityCatalog struct {
-	Components   map[string]map[string]bool `json:"components"`
-	ConfigBlocks map[string]map[string]bool `json:"config_blocks"`
-}
-
-const alloyRepeatabilityHelperFastSource = `package main
-
-import (
-	"encoding/json"
-	"fmt"
-	"reflect"
-	"sort"
-	"strings"
-
-	"github.com/grafana/alloy/internal/component"
-	"github.com/grafana/alloy/internal/nodeconf/argument"
-	"github.com/grafana/alloy/internal/nodeconf/export"
-	"github.com/grafana/alloy/internal/nodeconf/foreach"
-	"github.com/grafana/alloy/internal/nodeconf/importsource"
-	"github.com/grafana/alloy/internal/runtime/logging"
-	"github.com/grafana/alloy/internal/runtime/tracing"
-	"github.com/grafana/alloy/internal/service"
-	"github.com/grafana/alloy/internal/service/cluster"
-	"github.com/grafana/alloy/internal/service/http"
-	"github.com/grafana/alloy/internal/service/labelstore"
-	"github.com/grafana/alloy/internal/service/livedebugging"
-	"github.com/grafana/alloy/internal/service/otel"
-	"github.com/grafana/alloy/internal/service/remotecfg"
-	"github.com/grafana/alloy/internal/service/ui"
-
-	_ "github.com/grafana/alloy/internal/component/all"
-)
-
-type output struct {
-	Components   map[string]map[string]bool
-	ConfigBlocks map[string]map[string]bool
-}
-
-type alloyTaggedField struct {
-	Name    []string
-	Index   []int
-	IsBlock bool
-	IsEnum  bool
-}
-
-var alloyTagOptionSet = map[string]bool{
-	"attr":       true,
-	"block":      true,
-	"enum":       true,
-	"optional":   true,
-	"required":   true,
-	"label":      true,
-	"inline":     true,
-	"squash":     true,
-	"deprecated": true,
-	"secret":     true,
-}
-
-func main() {
-	out := output{
-		Components:   map[string]map[string]bool{},
-		ConfigBlocks: map[string]map[string]bool{},
-	}
-
-	componentNames := component.AllNames()
-	sort.Strings(componentNames)
-	for _, name := range componentNames {
-		reg, ok := component.Get(name)
-		if !ok || reg.Args == nil {
-			continue
-		}
-		paths := collectPathsForType(reflect.TypeOf(reg.Args))
-		if len(paths) == 0 {
-			continue
-		}
-		out.Components[name] = paths
-	}
-
-	configTypes := map[string]any{
-		"logging":                    &logging.Options{},
-		"tracing":                    &tracing.Options{},
-		foreach.BlockName:             &foreach.Arguments{},
-		argument.BlockName:            &argument.Arguments{},
-		export.BlockName:              &export.Arguments{},
-		importsource.BlockNameFile:    &importsource.FileArguments{},
-		importsource.BlockNameString:  &importsource.StringArguments{},
-		importsource.BlockNameHTTP:    &importsource.HTTPArguments{},
-		importsource.BlockNameGit:     &importsource.GitArguments{},
-	}
-
-	for _, def := range getServiceDefinitions(
-		&cluster.Service{},
-		&http.Service{},
-		&labelstore.Service{},
-		&livedebugging.Service{},
-		&otel.Service{},
-		&remotecfg.Service{},
-		&ui.Service{},
-	) {
-		if def.ConfigType == nil {
-			continue
-		}
-		if _, exists := configTypes[def.Name]; !exists {
-			configTypes[def.Name] = def.ConfigType
-		}
-	}
-
-	for name, cfgType := range configTypes {
-		paths := collectPathsForType(reflect.TypeOf(cfgType))
-		if len(paths) == 0 {
-			continue
-		}
-		out.ConfigBlocks[name] = paths
-	}
-
-	if _, ok := out.ConfigBlocks["declare"]; !ok {
-		out.ConfigBlocks["declare"] = map[string]bool{}
-	}
-	out.ConfigBlocks["declare"]["argument"] = true
-	out.ConfigBlocks["declare"]["export"] = true
-
-	payload := map[string]any{
-		"components":    out.Components,
-		"config_blocks": out.ConfigBlocks,
-	}
-	b, err := json.Marshal(payload)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println(string(b))
-}
-
-func getServiceDefinitions(services ...service.Service) []service.Definition {
-	definitions := make([]service.Definition, 0, len(services))
-	for _, svc := range services {
-		definitions = append(definitions, svc.Definition())
-	}
-	return definitions
-}
-
-func collectPathsForType(t reflect.Type) map[string]bool {
-	paths := map[string]bool{}
-	collectBlocks(derefType(t), nil, paths, map[reflect.Type]bool{})
-	return paths
-}
-
-func collectBlocks(structType reflect.Type, prefix []string, out map[string]bool, visiting map[reflect.Type]bool) {
-	if !isStruct(structType) {
-		return
-	}
-	if visiting[structType] {
-		return
-	}
-	visiting[structType] = true
-	defer delete(visiting, structType)
-
-	fields := collectTaggedFields(structType)
-	for _, field := range fields {
-		switch {
-		case field.IsBlock:
-			fullPath := appendPath(prefix, []string{strings.Join(field.Name, ".")})
-			nestedType, repeatable := blockFieldType(structType.FieldByIndex(field.Index).Type)
-			out[strings.Join(fullPath, "/")] = repeatable
-			collectBlocks(nestedType, fullPath, out, visiting)
-		case field.IsEnum:
-			enumPrefix := strings.Join(field.Name, ".")
-			enumFieldType := derefType(structType.FieldByIndex(field.Index).Type)
-			if enumFieldType.Kind() != reflect.Slice && enumFieldType.Kind() != reflect.Array {
-				continue
-			}
-			enumElementType := derefType(enumFieldType.Elem())
-			if !isStruct(enumElementType) {
-				continue
-			}
-			enumRepeatable := true
-			for _, enumField := range collectTaggedFields(enumElementType) {
-				if !enumField.IsBlock {
-					continue
-				}
-				enumLeaf := strings.Join(enumField.Name, ".")
-				fullPath := appendPath(prefix, []string{enumPrefix + "." + enumLeaf})
-				nestedType, _ := blockFieldType(enumElementType.FieldByIndex(enumField.Index).Type)
-				out[strings.Join(fullPath, "/")] = enumRepeatable
-				collectBlocks(nestedType, fullPath, out, visiting)
-			}
-		}
-	}
-}
-
-func collectTaggedFields(structType reflect.Type) []alloyTaggedField {
-	fields := make([]alloyTaggedField, 0, structType.NumField())
-	for i := 0; i < structType.NumField(); i++ {
-		field := structType.Field(i)
-		names, isBlock, isEnum := parseAlloyTag(field.Tag.Get("alloy"))
-		if len(names) == 0 || (!isBlock && !isEnum) {
-			continue
-		}
-		fields = append(fields, alloyTaggedField{
-			Name:    names,
-			Index:   field.Index,
-			IsBlock: isBlock,
-			IsEnum:  isEnum,
-		})
-	}
-	return fields
-}
-
-func parseAlloyTag(raw string) ([]string, bool, bool) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" || raw == "-" {
-		return nil, false, false
-	}
-
-	parts := strings.Split(raw, ",")
-	names := make([]string, 0, 2)
-	isBlock := false
-	isEnum := false
-
-	for _, part := range parts {
-		token := strings.TrimSpace(part)
-		if token == "" {
-			continue
-		}
-		switch token {
-		case "block":
-			isBlock = true
-			continue
-		case "enum":
-			isEnum = true
-			continue
-		}
-		if alloyTagOptionSet[token] {
-			continue
-		}
-		names = append(names, token)
-	}
-
-	if len(names) == 0 {
-		return nil, isBlock, isEnum
-	}
-	return names, isBlock, isEnum
-}
-
-func appendPath(base, tail []string) []string {
-	if len(base) == 0 {
-		out := make([]string, len(tail))
-		copy(out, tail)
-		return out
-	}
-	out := make([]string, 0, len(base)+len(tail))
-	out = append(out, base...)
-	out = append(out, tail...)
-	return out
-}
-
-func blockFieldType(fieldType reflect.Type) (reflect.Type, bool) {
-	t := derefType(fieldType)
-	repeatable := false
-	if t.Kind() == reflect.Slice || t.Kind() == reflect.Array {
-		repeatable = true
-		t = derefType(t.Elem())
-	}
-	return t, repeatable
-}
-
-func derefType(t reflect.Type) reflect.Type {
-	for t != nil && t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	return t
-}
-
-func isStruct(t reflect.Type) bool {
-	return t != nil && t.Kind() == reflect.Struct
-}
-`
-
-const alloyRepeatabilityHelperSource = `package main
-
-import (
-	"encoding/json"
-	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"reflect"
-	"regexp"
-	"sort"
-	"strings"
-
-	"github.com/grafana/alloy/internal/component"
-	"github.com/grafana/alloy/internal/featuregate"
-	"github.com/grafana/alloy/internal/nodeconf/argument"
-	"github.com/grafana/alloy/internal/nodeconf/export"
-	"github.com/grafana/alloy/internal/nodeconf/foreach"
-	"github.com/grafana/alloy/internal/nodeconf/importsource"
-	"github.com/grafana/alloy/internal/runtime/logging"
-	"github.com/grafana/alloy/internal/runtime/tracing"
-	"github.com/grafana/alloy/internal/service"
-	"github.com/grafana/alloy/internal/service/cluster"
-	"github.com/grafana/alloy/internal/service/http"
-	"github.com/grafana/alloy/internal/service/labelstore"
-	"github.com/grafana/alloy/internal/service/livedebugging"
-	"github.com/grafana/alloy/internal/service/otel"
-	"github.com/grafana/alloy/internal/service/remotecfg"
-	"github.com/grafana/alloy/internal/service/ui"
-	"github.com/grafana/alloy/internal/validator"
-	"github.com/grafana/alloy/syntax/diag"
-
-	_ "github.com/grafana/alloy/internal/component/all"
-)
-
-type output struct {
-	Components   map[string]map[string]bool
-	ConfigBlocks map[string]map[string]bool
-}
-
-type alloyTaggedField struct {
-	Name    []string
-	Index   []int
-	IsBlock bool
-	IsEnum  bool
-}
-
-var alloyTagOptionSet = map[string]bool{
-	"attr":       true,
-	"block":      true,
-	"enum":       true,
-	"optional":   true,
-	"required":   true,
-	"label":      true,
-	"inline":     true,
-	"squash":     true,
-	"deprecated": true,
-	"secret":     true,
-}
-
-var (
-	validateServiceDefinitions = getServiceDefinitions(
-		&cluster.Service{},
-		&http.Service{},
-		&labelstore.Service{},
-		&livedebugging.Service{},
-		&otel.Service{},
-		&remotecfg.Service{},
-		&ui.Service{},
-	)
-	validateRegistry = component.NewDefaultRegistry(featuregate.StabilityExperimental, true)
-)
-
-func main() {
-	out := output{
-		Components:   map[string]map[string]bool{},
-		ConfigBlocks: map[string]map[string]bool{},
-	}
-
-	componentNames := component.AllNames()
-	sort.Strings(componentNames)
-	for _, name := range componentNames {
-		reg, ok := component.Get(name)
-		if !ok || reg.Args == nil {
-			continue
-		}
-		paths := collectPathsForType(reflect.TypeOf(reg.Args))
-		if len(paths) == 0 {
-			continue
-		}
-		out.Components[name] = paths
-	}
-
-	configTypes := map[string]any{
-		"logging":               &logging.Options{},
-		"tracing":               &tracing.Options{},
-		foreach.BlockName:        &foreach.Arguments{},
-		argument.BlockName:       &argument.Arguments{},
-		export.BlockName:         &export.Arguments{},
-		importsource.BlockNameFile:   &importsource.FileArguments{},
-		importsource.BlockNameString: &importsource.StringArguments{},
-		importsource.BlockNameHTTP:   &importsource.HTTPArguments{},
-		importsource.BlockNameGit:    &importsource.GitArguments{},
-	}
-
-	for _, def := range getServiceDefinitions(
-		&cluster.Service{},
-		&http.Service{},
-		&labelstore.Service{},
-		&livedebugging.Service{},
-		&otel.Service{},
-		&remotecfg.Service{},
-		&ui.Service{},
-	) {
-		if def.ConfigType == nil {
-			continue
-		}
-		if _, exists := configTypes[def.Name]; !exists {
-			configTypes[def.Name] = def.ConfigType
-		}
-	}
-
-	for name, cfgType := range configTypes {
-		paths := collectPathsForType(reflect.TypeOf(cfgType))
-		if len(paths) == 0 {
-			continue
-		}
-		out.ConfigBlocks[name] = paths
-	}
-
-	probeEnabled := strings.TrimSpace(os.Getenv("ALLOY_REPEATABILITY_VALIDATE_PROBE")) == "1"
-	if probeEnabled {
-		componentDocPaths, configDocPaths := collectDocBlockPaths()
-		for componentName, paths := range componentDocPaths {
-			if _, ok := out.Components[componentName]; !ok {
-				out.Components[componentName] = map[string]bool{}
-			}
-			for _, pathParts := range paths {
-				key := strings.Join(pathParts, "/")
-				existing, exists := out.Components[componentName][key]
-				leaf := pathParts[len(pathParts)-1]
-				shouldProbe := exists && !existing && leaf == "rule"
-				if !shouldProbe {
-					continue
-				}
-				if repeatable, ok := probeRepeatable(componentName, pathParts, false); ok {
-					out.Components[componentName][key] = repeatable
-				}
-			}
-		}
-
-		for configName, paths := range configDocPaths {
-			if _, ok := out.ConfigBlocks[configName]; !ok {
-				out.ConfigBlocks[configName] = map[string]bool{}
-			}
-			for _, pathParts := range paths {
-				key := strings.Join(pathParts, "/")
-				existing, exists := out.ConfigBlocks[configName][key]
-				leaf := pathParts[len(pathParts)-1]
-				shouldProbe := exists && !existing && leaf == "rule"
-				if !shouldProbe {
-					continue
-				}
-				if repeatable, ok := probeRepeatable(configName, pathParts, true); ok {
-					out.ConfigBlocks[configName][key] = repeatable
-				}
-			}
-		}
-	}
-
-	// declare is validated with custom logic in Alloy validator; nested blocks can repeat.
-	if _, ok := out.ConfigBlocks["declare"]; !ok {
-		out.ConfigBlocks["declare"] = map[string]bool{}
-	}
-	out.ConfigBlocks["declare"]["argument"] = true
-	out.ConfigBlocks["declare"]["export"] = true
-
-	payload := map[string]any{
-		"components":    out.Components,
-		"config_blocks": out.ConfigBlocks,
-	}
-	b, err := json.Marshal(payload)
-	if err != nil {
-		panic(err)
-	}
-	fmt.Println(string(b))
-}
-
-func getServiceDefinitions(services ...service.Service) []service.Definition {
-	definitions := make([]service.Definition, 0, len(services))
-	for _, svc := range services {
-		definitions = append(definitions, svc.Definition())
-	}
-	return definitions
-}
-
-func collectPathsForType(t reflect.Type) map[string]bool {
-	paths := map[string]bool{}
-	collectBlocks(derefType(t), nil, paths, map[reflect.Type]bool{})
-	return paths
-}
-
-func collectBlocks(structType reflect.Type, prefix []string, out map[string]bool, visiting map[reflect.Type]bool) {
-	if !isStruct(structType) {
-		return
-	}
-	if visiting[structType] {
-		return
-	}
-	visiting[structType] = true
-	defer delete(visiting, structType)
-
-	fields := collectTaggedFields(structType)
-	for _, field := range fields {
-		switch {
-		case field.IsBlock:
-			fullPath := appendPath(prefix, []string{strings.Join(field.Name, ".")})
-			nestedType, repeatable := blockFieldType(structType.FieldByIndex(field.Index).Type)
-			out[strings.Join(fullPath, "/")] = repeatable
-			collectBlocks(nestedType, fullPath, out, visiting)
-		case field.IsEnum:
-			enumPrefix := strings.Join(field.Name, ".")
-			enumFieldType := derefType(structType.FieldByIndex(field.Index).Type)
-			if enumFieldType.Kind() != reflect.Slice && enumFieldType.Kind() != reflect.Array {
-				continue
-			}
-			enumElementType := derefType(enumFieldType.Elem())
-			if !isStruct(enumElementType) {
-				continue
-			}
-			enumRepeatable := true
-			for _, enumField := range collectTaggedFields(enumElementType) {
-				if !enumField.IsBlock {
-					continue
-				}
-				enumLeaf := strings.Join(enumField.Name, ".")
-				fullPath := appendPath(prefix, []string{enumPrefix + "." + enumLeaf})
-				nestedType, _ := blockFieldType(enumElementType.FieldByIndex(enumField.Index).Type)
-				out[strings.Join(fullPath, "/")] = enumRepeatable
-				collectBlocks(nestedType, fullPath, out, visiting)
-			}
-		}
-	}
-}
-
-func collectTaggedFields(structType reflect.Type) []alloyTaggedField {
-	fields := make([]alloyTaggedField, 0, structType.NumField())
-	for i := 0; i < structType.NumField(); i++ {
-		field := structType.Field(i)
-		names, isBlock, isEnum := parseAlloyTag(field.Tag.Get("alloy"))
-		if len(names) == 0 || (!isBlock && !isEnum) {
-			continue
-		}
-		fields = append(fields, alloyTaggedField{
-			Name:    names,
-			Index:   field.Index,
-			IsBlock: isBlock,
-			IsEnum:  isEnum,
-		})
-	}
-	return fields
-}
-
-func parseAlloyTag(raw string) ([]string, bool, bool) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" || raw == "-" {
-		return nil, false, false
-	}
-
-	parts := strings.Split(raw, ",")
-	names := make([]string, 0, 2)
-	isBlock := false
-	isEnum := false
-
-	for _, part := range parts {
-		token := strings.TrimSpace(part)
-		if token == "" {
-			continue
-		}
-		switch token {
-		case "block":
-			isBlock = true
-			continue
-		case "enum":
-			isEnum = true
-			continue
-		}
-		if alloyTagOptionSet[token] {
-			continue
-		}
-		names = append(names, token)
-	}
-
-	if len(names) == 0 {
-		return nil, isBlock, isEnum
-	}
-	return names, isBlock, isEnum
-}
-
-func appendPath(base, tail []string) []string {
-	if len(base) == 0 {
-		out := make([]string, len(tail))
-		copy(out, tail)
-		return out
-	}
-	out := make([]string, 0, len(base)+len(tail))
-	out = append(out, base...)
-	out = append(out, tail...)
-	return out
-}
-
-func blockFieldType(fieldType reflect.Type) (reflect.Type, bool) {
-	t := derefType(fieldType)
-	repeatable := false
-	if t.Kind() == reflect.Slice || t.Kind() == reflect.Array {
-		repeatable = true
-		t = derefType(t.Elem())
-	}
-	return t, repeatable
-}
-
-func derefType(t reflect.Type) reflect.Type {
-	for t != nil && t.Kind() == reflect.Pointer {
-		t = t.Elem()
-	}
-	return t
-}
-
-func isStruct(t reflect.Type) bool {
-	return t != nil && t.Kind() == reflect.Struct
-}
-
-func collectDocBlockPaths() (map[string][][]string, map[string][][]string) {
-	components := collectBlockPathsInDir(filepath.Join("docs", "sources", "reference", "components"), true)
-	configBlocks := collectBlockPathsInDir(filepath.Join("docs", "sources", "reference", "config-blocks"), false)
-	return components, configBlocks
-}
-
-func collectBlockPathsInDir(root string, requireDottedTitle bool) map[string][][]string {
-	pathsByTopLevel := map[string][][]string{}
-	_ = filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return nil
-		}
-		if entry.IsDir() || filepath.Ext(path) != ".md" || entry.Name() == "_index.md" {
-			return nil
-		}
-
-		content, err := os.ReadFile(path)
-		if err != nil {
-			return nil
-		}
-		lines := strings.Split(string(content), "\n")
-		title := helperMarkdownTitle(lines)
-		if title == "" {
-			return nil
-		}
-		if requireDottedTitle && !strings.Contains(title, ".") {
-			return nil
-		}
-
-		blocksSection := helperSectionLines(lines, "## Blocks")
-		if len(blocksSection) == 0 {
-			return nil
-		}
-
-		tbl, _ := helperFirstTable(blocksSection, func(headers []string) bool {
-			return (helperHasHeader(headers, "block") || helperHasHeader(headers, "name")) && helperHasHeader(headers, "description")
-		})
-		if tbl == nil {
-			return nil
-		}
-
-		blockColumn := helperBlockTableColumn(*tbl)
-		for _, row := range tbl.Rows {
-			pathParts := helperBlockPathFromCell(helperCellByHeader(*tbl, row, blockColumn))
-			if len(pathParts) == 0 {
-				continue
-			}
-			pathsByTopLevel[title] = append(pathsByTopLevel[title], pathParts)
-		}
-
-		return nil
-	})
-	return pathsByTopLevel
-}
-
-func probeRepeatable(topLevelName string, pathParts []string, isConfigBlock bool) (bool, bool) {
-	if len(pathParts) == 0 {
-		return false, false
-	}
-
-	leaf := pathParts[len(pathParts)-1]
-	candidates := make([]string, 0, 2)
-	if isConfigBlock {
-		candidates = append(candidates, buildProbeSource(topLevelName, pathParts, true, false))
-		candidates = append(candidates, buildProbeSource(topLevelName, pathParts, true, true))
-	} else {
-		candidates = append(candidates, buildProbeSource(topLevelName, pathParts, false, true))
-	}
-
-	for _, source := range candidates {
-		messages, recognized := validateProbe(source, leaf)
-		if !recognized {
-			continue
-		}
-		if hasDuplicateBlockDiagnostic(messages, leaf) {
-			return false, true
-		}
-		return true, true
-	}
-
-	return false, false
-}
-
-func buildProbeSource(topLevelName string, pathParts []string, isConfigBlock bool, withLabel bool) string {
-	if len(pathParts) == 0 {
-		return ""
-	}
-
-	var b strings.Builder
-	b.WriteString(topLevelName)
-	if withLabel {
-		b.WriteString(" \"probe\"")
-	}
-	b.WriteString(" {\n")
-	b.WriteString(renderDuplicatePath(pathParts, "  "))
-	b.WriteString("}\n")
-
-	return b.String()
-}
-
-func renderDuplicatePath(pathParts []string, indent string) string {
-	if len(pathParts) == 0 {
-		return ""
-	}
-
-	var b strings.Builder
-	currentIndent := indent
-	for _, part := range pathParts[:len(pathParts)-1] {
-		b.WriteString(currentIndent)
-		b.WriteString(part)
-		b.WriteString(" {\n")
-		currentIndent += "  "
-	}
-
-	leaf := pathParts[len(pathParts)-1]
-	b.WriteString(currentIndent)
-	b.WriteString(leaf)
-	b.WriteString(" {}\n")
-	b.WriteString(currentIndent)
-	b.WriteString(leaf)
-	b.WriteString(" {}\n")
-
-	for i := len(pathParts) - 2; i >= 0; i-- {
-		if len(currentIndent) >= 2 {
-			currentIndent = currentIndent[:len(currentIndent)-2]
-		}
-		b.WriteString(currentIndent)
-		b.WriteString("}\n")
-	}
-
-	return b.String()
-}
-
-func validateProbe(source, leaf string) ([]string, bool) {
-	err := validator.Validate(validator.Options{
-		Sources: map[string][]byte{
-			"probe.alloy": []byte(source),
-		},
-		ServiceDefinitions: validateServiceDefinitions,
-		ComponentRegistry:  validateRegistry,
-		MinStability:       featuregate.StabilityExperimental,
-	})
-
-	if err == nil {
-		return nil, true
-	}
-
-	diagnostics, ok := err.(diag.Diagnostics)
-	if !ok {
-		msg := err.Error()
-		if strings.TrimSpace(msg) == "" {
-			return nil, false
-		}
-		return []string{msg}, true
-	}
-
-	messages := make([]string, 0, len(diagnostics))
-	recognized := true
-	for _, d := range diagnostics {
-		msg := strings.TrimSpace(d.Message)
-		if msg == "" {
-			continue
-		}
-		messages = append(messages, msg)
-		if strings.Contains(msg, "unrecognized block name") {
-			recognized = false
-		}
-		if strings.Contains(msg, "must have a label") || strings.Contains(msg, "requires empty label") {
-			recognized = false
-		}
-		if strings.Contains(msg, "missing required block") && !strings.Contains(msg, "\""+leaf+"\"") {
-			recognized = true
-		}
-	}
-
-	return messages, recognized
-}
-
-func hasDuplicateBlockDiagnostic(messages []string, leaf string) bool {
-	for _, msg := range messages {
-		if strings.Contains(msg, "block \""+leaf+"\" may only be specified once") {
-			return true
-		}
-		if strings.Contains(msg, "block \""+leaf+"\" must be specified exactly") {
-			return true
-		}
-	}
-	return false
-}
-
-type helperTable struct {
-	Headers []string
-	Rows    [][]string
-}
-
-func helperMarkdownTitle(lines []string) string {
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "# "+"\\x60") && strings.HasSuffix(trimmed, "\\x60") {
-			return strings.TrimSuffix(strings.TrimPrefix(trimmed, "# "+"\\x60"), "\\x60")
-		}
-	}
-	return ""
-}
-
-func helperSectionLines(lines []string, heading string) []string {
-	start := -1
-	for i, line := range lines {
-		if strings.TrimSpace(line) == heading {
-			start = i + 1
-			break
-		}
-	}
-	if start < 0 {
-		return nil
-	}
-	end := len(lines)
-	for i := start; i < len(lines); i++ {
-		if strings.HasPrefix(strings.TrimSpace(lines[i]), "## ") {
-			end = i
-			break
-		}
-	}
-	return lines[start:end]
-}
-
-func helperFirstTable(lines []string, matcher func([]string) bool) (*helperTable, int) {
-	for i := 0; i < len(lines); i++ {
-		if !strings.HasPrefix(strings.TrimSpace(lines[i]), "|") {
-			continue
-		}
-		end := i
-		for end < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[end]), "|") {
-			end++
-		}
-		parsed := helperParseTable(lines[i:end])
-		if parsed != nil && matcher(parsed.Headers) {
-			return parsed, i
-		}
-		i = end
-	}
-	return nil, -1
-}
-
-func helperParseTable(lines []string) *helperTable {
-	if len(lines) < 2 {
-		return nil
-	}
-	headers := helperSplitTableRow(lines[0])
-	if len(headers) == 0 {
-		return nil
-	}
-	rows := make([][]string, 0, len(lines)-2)
-	for _, line := range lines[2:] {
-		row := helperSplitTableRow(line)
-		if len(row) == 0 {
-			continue
-		}
-		rows = append(rows, row)
-	}
-	return &helperTable{Headers: headers, Rows: rows}
-}
-
-func helperSplitTableRow(line string) []string {
-	trimmed := strings.TrimSpace(line)
-	trimmed = strings.TrimPrefix(trimmed, "|")
-	trimmed = strings.TrimSuffix(trimmed, "|")
-	parts := strings.Split(trimmed, "|")
-	for i, part := range parts {
-		parts[i] = strings.TrimSpace(part)
-	}
-	return parts
-}
-
-func helperHasHeader(headers []string, want string) bool {
-	for _, header := range headers {
-		if strings.EqualFold(header, want) {
-			return true
-		}
-	}
-	return false
-}
-
-func helperCellByHeader(tbl helperTable, row []string, want string) string {
-	for i, header := range tbl.Headers {
-		if strings.EqualFold(header, want) && i < len(row) {
-			return row[i]
-		}
-	}
-	return ""
-}
-
-func helperBlockTableColumn(tbl helperTable) string {
-	if helperHasHeader(tbl.Headers, "block") {
-		return "block"
-	}
-	if helperHasHeader(tbl.Headers, "name") {
-		return "name"
-	}
-	return "block"
-}
-
-func helperBlockPathFromCell(cell string) []string {
-	cleaned := helperCleanInline(cell)
-	cleaned = helperMarkdownLinkText(cleaned)
-	cleaned = strings.ReplaceAll(cleaned, "\\x60", "")
-	parts := strings.Split(cleaned, ">")
-	path := make([]string, 0, len(parts))
-	for _, part := range parts {
-		name := helperCleanName(part)
-		if name != "" {
-			path = append(path, name)
-		}
-	}
-	return path
-}
-
-func helperMarkdownLinkText(text string) string {
-	refRe := regexp.MustCompile("\\[([^\\]]+)\\]\\[[^\\]]+\\]")
-	text = refRe.ReplaceAllString(text, "$1")
-	linkRe := regexp.MustCompile("\\[([^\\]]+)\\]\\([^\\)]+\\)")
-	return linkRe.ReplaceAllString(text, "$1")
-}
-
-func helperCleanName(text string) string {
-	text = helperCleanInline(text)
-	text = helperMarkdownLinkText(text)
-	text = strings.Trim(text, "\\x60")
-	text = strings.TrimSpace(text)
-	return text
-}
-
-func helperCleanInline(text string) string {
-	return strings.Join(strings.Fields(strings.TrimSpace(text)), " ")
-}
-`
 
 func main() {
 	var (
 		repoPath = flag.String("repo", "submodules/alloy", "Path to a local grafana/alloy checkout (git submodule)")
 		outPath  = flag.String("out", "src/registry/alloy_generated.go", "Generated Go output path")
+		refresh  = flag.String("refresh-schema", "", "Compile Alloy, write its schema to this path and exit")
 	)
 	flag.Parse()
 
@@ -1105,6 +159,13 @@ func main() {
 		fatalf("resolve repo: %v", err)
 	}
 	defer cleanup()
+
+	if *refresh != "" {
+		if err := refreshSchema(resolvedRepo, *refresh); err != nil {
+			fatalf("%v", err)
+		}
+		return
+	}
 
 	components, configBlocks, configBlockSingletons, err := parseAlloyDocs(resolvedRepo)
 	if err != nil {
@@ -1163,25 +224,27 @@ func parseAlloyDocs(repoRoot string) (map[string]generatedComponent, map[string]
 		return nil, nil, nil, err
 	}
 
-	repeatability, err := loadRepeatabilityCatalog(repoRoot)
+	components, err := parseComponentDocs(repoRoot, sharedSchemas)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	components, err := parseComponentDocs(repoRoot, sharedSchemas, repeatability)
+	configBlocks, configBlockSingletons, err := parseConfigBlockDocs(repoRoot, sharedSchemas)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 
-	configBlocks, configBlockSingletons, err := parseConfigBlockDocs(repoRoot, sharedSchemas, repeatability)
+	schema, err := loadSchema()
 	if err != nil {
 		return nil, nil, nil, err
 	}
+	applyComponentSchemas(components, schema.Components)
+	applyConfigBlockSchemas(configBlocks, schema.ConfigBlocks)
 
 	return components, configBlocks, configBlockSingletons, nil
 }
 
-func parseComponentDocs(repoRoot string, sharedSchemas map[string]map[string]generatedAttr, repeatability repeatabilityCatalog) (map[string]generatedComponent, error) {
+func parseComponentDocs(repoRoot string, sharedSchemas map[string]map[string]generatedAttr) (map[string]generatedComponent, error) {
 	components := map[string]generatedComponent{}
 	componentRoot := filepath.Join(repoRoot, "docs", "sources", "reference", "components")
 	err := filepath.WalkDir(componentRoot, func(path string, entry fs.DirEntry, walkErr error) error {
@@ -1191,7 +254,7 @@ func parseComponentDocs(repoRoot string, sharedSchemas map[string]map[string]gen
 		if entry.IsDir() || filepath.Ext(path) != ".md" || entry.Name() == "_index.md" {
 			return nil
 		}
-		component, ok, err := parseComponentDoc(path, componentRoot, sharedSchemas, repeatability)
+		component, ok, err := parseComponentDoc(path, componentRoot, sharedSchemas)
 		if err != nil {
 			return err
 		}
@@ -1207,7 +270,7 @@ func parseComponentDocs(repoRoot string, sharedSchemas map[string]map[string]gen
 	return components, nil
 }
 
-func parseConfigBlockDocs(repoRoot string, sharedSchemas map[string]map[string]generatedAttr, repeatability repeatabilityCatalog) (map[string]generatedComponent, map[string]bool, error) {
+func parseConfigBlockDocs(repoRoot string, sharedSchemas map[string]map[string]generatedAttr) (map[string]generatedComponent, map[string]bool, error) {
 	blocks := map[string]generatedComponent{}
 	singletons := map[string]bool{}
 	configBlockRoot := filepath.Join(repoRoot, "docs", "sources", "reference", "config-blocks")
@@ -1218,7 +281,7 @@ func parseConfigBlockDocs(repoRoot string, sharedSchemas map[string]map[string]g
 		if entry.IsDir() || filepath.Ext(path) != ".md" || entry.Name() == "_index.md" {
 			return nil
 		}
-		block, singleton, ok, err := parseConfigBlockDoc(path, configBlockRoot, sharedSchemas, repeatability)
+		block, singleton, ok, err := parseConfigBlockDoc(path, configBlockRoot, sharedSchemas)
 		if err != nil {
 			return err
 		}
@@ -1269,215 +332,7 @@ func parseSharedSchemas(sharedRoot string) (map[string]map[string]generatedAttr,
 	return shared, err
 }
 
-//go:embed repeatability_cache.json
-var embeddedRepeatabilityCache []byte
-
-func loadRepeatabilityCatalog(repoRoot string) (repeatabilityCatalog, error) {
-	catalog := repeatabilityCatalog{
-		Components:   map[string]map[string]bool{},
-		ConfigBlocks: map[string]map[string]bool{},
-	}
-
-	forceRebuild := os.Getenv("ALLOY_REPEATABILITY_FORCE_REBUILD") == "1"
-	if !forceRebuild {
-		if len(embeddedRepeatabilityCache) > 0 {
-			if err := json.Unmarshal(embeddedRepeatabilityCache, &catalog); err == nil && len(catalog.Components) > 0 {
-				return catalog, nil
-			}
-		}
-	}
-
-	cachePaths := []string{
-		filepath.Join(repoRoot, "..", "..", "src", "cmd", "generate-alloy-registry", "repeatability_cache.json"),
-		filepath.Join("src", "cmd", "generate-alloy-registry", "repeatability_cache.json"),
-		"repeatability_cache.json",
-		"../generate-alloy-registry/repeatability_cache.json",
-		"../../src/cmd/generate-alloy-registry/repeatability_cache.json",
-	}
-
-	if !forceRebuild {
-		for _, cp := range cachePaths {
-			if data, err := os.ReadFile(cp); err == nil {
-				if err := json.Unmarshal(data, &catalog); err == nil && len(catalog.Components) > 0 {
-					return catalog, nil
-				}
-			}
-		}
-	}
-
-	helperFile, err := os.CreateTemp(repoRoot, "alloy-repeatability-*.go")
-	if err != nil {
-		return catalog, fmt.Errorf("create repeatability helper: %w", err)
-	}
-	helperPath := helperFile.Name()
-	defer os.Remove(helperPath)
-	absHelperPath := helperPath
-	if !filepath.IsAbs(absHelperPath) {
-		resolved, err := filepath.Abs(absHelperPath)
-		if err != nil {
-			return catalog, fmt.Errorf("resolve repeatability helper path: %w", err)
-		}
-		absHelperPath = resolved
-	}
-
-	helperSource := alloyRepeatabilityHelperFastSource
-	if strings.TrimSpace(os.Getenv("ALLOY_REPEATABILITY_VALIDATE_PROBE")) == "1" {
-		helperSource = alloyRepeatabilityHelperSource
-	}
-
-	if _, err := helperFile.WriteString(helperSource); err != nil {
-		helperFile.Close()
-		return catalog, fmt.Errorf("write repeatability helper: %w", err)
-	}
-	if err := helperFile.Close(); err != nil {
-		return catalog, fmt.Errorf("close repeatability helper: %w", err)
-	}
-
-	overlayPath, overlayCleanup, err := repeatabilityHelperOverlayPath(repoRoot)
-	if err != nil {
-		return catalog, err
-	}
-	defer overlayCleanup()
-
-	args := []string{"run"}
-	if overlayPath != "" {
-		args = append(args, "-overlay", overlayPath)
-	}
-	args = append(args, absHelperPath)
-
-	cmd := exec.Command("go", args...)
-	cmd.Dir = repoRoot
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return catalog, fmt.Errorf("run repeatability helper: %w\n%s", err, strings.TrimSpace(string(out)))
-	}
-	jsonOut, err := extractJSONPayload(out)
-	if err != nil {
-		return catalog, fmt.Errorf("extract repeatability helper json: %w\n%s", err, strings.TrimSpace(string(out)))
-	}
-
-	if err := json.Unmarshal(jsonOut, &catalog); err != nil {
-		return catalog, fmt.Errorf("decode repeatability helper output: %w", err)
-	}
-
-	if catalog.Components == nil {
-		catalog.Components = map[string]map[string]bool{}
-	}
-	if catalog.ConfigBlocks == nil {
-		catalog.ConfigBlocks = map[string]map[string]bool{}
-	}
-
-	// Write back to cache files.
-	if len(catalog.Components) > 0 {
-		if data, err := json.MarshalIndent(catalog, "", "  "); err == nil {
-			for _, cp := range cachePaths {
-				_ = os.MkdirAll(filepath.Dir(cp), 0o755)
-				if err := os.WriteFile(cp, data, 0o644); err == nil {
-					break
-				}
-			}
-		}
-	}
-
-	return catalog, nil
-}
-
-func extractJSONPayload(out []byte) ([]byte, error) {
-	trimmed := bytes.TrimSpace(out)
-	if len(trimmed) == 0 {
-		return nil, fmt.Errorf("empty output")
-	}
-	if json.Valid(trimmed) {
-		return trimmed, nil
-	}
-
-	start := bytes.IndexByte(trimmed, '{')
-	end := bytes.LastIndexByte(trimmed, '}')
-	if start >= 0 && end > start {
-		candidate := bytes.TrimSpace(trimmed[start : end+1])
-		if json.Valid(candidate) {
-			return candidate, nil
-		}
-	}
-
-	return nil, fmt.Errorf("no valid json payload found")
-}
-
-func repeatabilityHelperOverlayPath(repoRoot string) (string, func(), error) {
-	noop := func() {}
-	targetPath := filepath.Join(repoRoot, "syntax", "test_typecheck.go")
-	if !filepath.IsAbs(targetPath) {
-		resolved, err := filepath.Abs(targetPath)
-		if err != nil {
-			return "", noop, fmt.Errorf("resolve overlay target path: %w", err)
-		}
-		targetPath = resolved
-	}
-
-	content, err := os.ReadFile(targetPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return "", noop, nil
-		}
-		return "", noop, fmt.Errorf("read overlay target %s: %w", targetPath, err)
-	}
-
-	if !bytes.Contains(content, []byte("package main")) {
-		return "", noop, nil
-	}
-	if bytes.Contains(content, []byte("//go:build")) || bytes.Contains(content, []byte("// +build")) {
-		return "", noop, nil
-	}
-
-	replacementFile, err := os.CreateTemp("", "alloy-repeatability-overlay-target-*.go")
-	if err != nil {
-		return "", noop, fmt.Errorf("create overlay replacement: %w", err)
-	}
-	replacementPath := replacementFile.Name()
-	patched := append([]byte("//go:build ignore\n// +build ignore\n\n"), content...)
-	if _, err := replacementFile.Write(patched); err != nil {
-		replacementFile.Close()
-		os.Remove(replacementPath)
-		return "", noop, fmt.Errorf("write overlay replacement: %w", err)
-	}
-	if err := replacementFile.Close(); err != nil {
-		os.Remove(replacementPath)
-		return "", noop, fmt.Errorf("close overlay replacement: %w", err)
-	}
-
-	overlayFile, err := os.CreateTemp("", "alloy-repeatability-overlay-*.json")
-	if err != nil {
-		os.Remove(replacementPath)
-		return "", noop, fmt.Errorf("create go overlay file: %w", err)
-	}
-	overlayPath := overlayFile.Name()
-	payload := map[string]map[string]string{
-		"Replace": {
-			targetPath: replacementPath,
-		},
-	}
-	encoder := json.NewEncoder(overlayFile)
-	if err := encoder.Encode(payload); err != nil {
-		overlayFile.Close()
-		os.Remove(overlayPath)
-		os.Remove(replacementPath)
-		return "", noop, fmt.Errorf("write go overlay file: %w", err)
-	}
-	if err := overlayFile.Close(); err != nil {
-		os.Remove(overlayPath)
-		os.Remove(replacementPath)
-		return "", noop, fmt.Errorf("close go overlay file: %w", err)
-	}
-
-	cleanup := func() {
-		os.Remove(overlayPath)
-		os.Remove(replacementPath)
-	}
-
-	return overlayPath, cleanup, nil
-}
-
-func parseComponentDoc(path, componentRoot string, sharedSchemas map[string]map[string]generatedAttr, repeatability repeatabilityCatalog) (generatedComponent, bool, error) {
+func parseComponentDoc(path, componentRoot string, sharedSchemas map[string]map[string]generatedAttr) (generatedComponent, bool, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return generatedComponent{}, false, err
@@ -1535,75 +390,12 @@ func parseComponentDoc(path, componentRoot string, sharedSchemas map[string]map[
 		}
 	}
 
-	blockPathsByLeaf := map[string][][]string{}
-	if blocksSection := sectionLines(lines, "## Blocks"); len(blocksSection) > 0 {
-		if tbl, _ := firstTable(blocksSection, func(headers []string) bool {
-			return (hasHeader(headers, "block") || hasHeader(headers, "name")) && hasHeader(headers, "description")
-		}); tbl != nil {
-			blockColumn := blockTableColumn(*tbl)
-			for _, row := range tbl.Rows {
-				blockCell := cellByHeader(*tbl, row, blockColumn)
-				pathParts := blockPathFromCell(blockCell)
-				if len(pathParts) == 0 {
-					continue
-				}
-				description := cleanInline(cellByHeader(*tbl, row, "description"))
-				repeatable := repeatabilityForPath(repeatability.Components[name], pathParts)
-				docURL := component.DocURL + "#blocks"
-				if anchor := blockAnchorFromCell(blockCell, linkRefs); anchor != "" {
-					docURL = component.DocURL + "#" + anchor
-				}
-				addBlockPath(component.Scopes, pathParts, description, docURL, repeatable)
-				leaf := pathParts[len(pathParts)-1]
-				blockPathsByLeaf[leaf] = append(blockPathsByLeaf[leaf], pathParts)
-			}
-		}
-	}
-
-	for _, sec := range levelThreeSections(lines) {
-		targetPaths := blockPathsByLeaf[sec.Name]
-		if len(targetPaths) == 0 {
-			continue
-		}
-
-		sectionAnchor := slugifyAnchor(sec.Name)
-		sectionURL := component.DocURL
-		if sectionAnchor != "" {
-			sectionURL += "#" + sectionAnchor
-		}
-
-		attrs := map[string]generatedAttr{}
-		if tbl, _ := firstTable(sec.Lines, func(headers []string) bool {
-			return hasHeader(headers, "name") && hasHeader(headers, "type") && hasHeader(headers, "description")
-		}); tbl != nil {
-			attrs = attrsFromTable(*tbl, sectionURL)
-		} else {
-			for _, lookup := range sharedLookups(sec.Lines) {
-				if sharedAttrs, ok := sharedSchemas[lookup]; ok {
-					attrs = cloneAttrs(sharedAttrs)
-					for name, attr := range attrs {
-						attr.DocURL = sectionURL
-						attrs[name] = attr
-					}
-					break
-				}
-			}
-		}
-
-		if len(attrs) == 0 {
-			continue
-		}
-		for _, pathParts := range targetPaths {
-			scope := pathKey(pathParts)
-			ensureScope(component.Scopes, scope)
-			mergeAttrs(component.Scopes[scope], attrs)
-		}
-	}
+	documentBlocks(component.Scopes, lines, component.DocURL, linkRefs, sharedSchemas)
 
 	return component, true, nil
 }
 
-func parseConfigBlockDoc(path, configBlockRoot string, sharedSchemas map[string]map[string]generatedAttr, repeatability repeatabilityCatalog) (generatedComponent, bool, bool, error) {
+func parseConfigBlockDoc(path, configBlockRoot string, sharedSchemas map[string]map[string]generatedAttr) (generatedComponent, bool, bool, error) {
 	content, err := os.ReadFile(path)
 	if err != nil {
 		return generatedComponent{}, false, false, err
@@ -1637,75 +429,57 @@ func parseConfigBlockDoc(path, configBlockRoot string, sharedSchemas map[string]
 		}
 	}
 
-	blockPathsByLeaf := map[string][][]string{}
-	if blocksSection := sectionLines(lines, "## Blocks"); len(blocksSection) > 0 {
-		if tbl, _ := firstTable(blocksSection, func(headers []string) bool {
-			return (hasHeader(headers, "block") || hasHeader(headers, "name")) && hasHeader(headers, "description")
-		}); tbl != nil {
-			blockColumn := blockTableColumn(*tbl)
-			for _, row := range tbl.Rows {
-				blockCell := cellByHeader(*tbl, row, blockColumn)
-				pathParts := blockPathFromCell(blockCell)
-				if len(pathParts) == 0 {
-					continue
-				}
-				description := cleanInline(cellByHeader(*tbl, row, "description"))
-				repeatable := repeatabilityForPath(repeatability.ConfigBlocks[name], pathParts)
-				docURL := block.DocURL + "#blocks"
-				if anchor := blockAnchorFromCell(blockCell, linkRefs); anchor != "" {
-					docURL = block.DocURL + "#" + anchor
-				}
-				addBlockPath(block.Scopes, pathParts, description, docURL, repeatable)
-				leaf := pathParts[len(pathParts)-1]
-				blockPathsByLeaf[leaf] = append(blockPathsByLeaf[leaf], pathParts)
-			}
-		}
-	}
-
-	for _, sec := range levelThreeSections(lines) {
-		targetPaths := blockPathsByLeaf[sec.Name]
-		if len(targetPaths) == 0 {
-			continue
-		}
-
-		sectionAnchor := slugifyAnchor(sec.Name)
-		sectionURL := block.DocURL
-		if sectionAnchor != "" {
-			sectionURL += "#" + sectionAnchor
-		}
-
-		attrs := map[string]generatedAttr{}
-		if tbl, _ := firstTable(sec.Lines, func(headers []string) bool {
-			return hasHeader(headers, "name") && hasHeader(headers, "type") && hasHeader(headers, "description")
-		}); tbl != nil {
-			attrs = attrsFromTable(*tbl, sectionURL)
-		} else {
-			for _, lookup := range sharedLookups(sec.Lines) {
-				if sharedAttrs, ok := sharedSchemas[lookup]; ok {
-					attrs = cloneAttrs(sharedAttrs)
-					for name, attr := range attrs {
-						attr.DocURL = sectionURL
-						attrs[name] = attr
-					}
-					break
-				}
-			}
-		}
-
-		if len(attrs) == 0 {
-			continue
-		}
-		for _, pathParts := range targetPaths {
-			scope := pathKey(pathParts)
-			ensureScope(block.Scopes, scope)
-			mergeAttrs(block.Scopes[scope], attrs)
-		}
-	}
+	documentBlocks(block.Scopes, lines, block.DocURL, linkRefs, sharedSchemas)
 
 	labelHint, hasLabel := configBlockUsageLabel(name, lines)
 	block.LabelHint = labelHint
 	singleton := !hasLabel
 	return block, singleton, true, nil
+}
+
+// documentBlocks fills scopes from the "Blocks" table and from the section of each block.
+func documentBlocks(scopes map[string]map[string]generatedAttr, lines []string, docURL string, linkRefs map[string]string, sharedSchemas map[string]map[string]generatedAttr) {
+	if tbl, _ := firstTable(sectionLines(lines, "## Blocks"), func(headers []string) bool {
+		return (hasHeader(headers, "block") || hasHeader(headers, "name")) && hasHeader(headers, "description")
+	}); tbl != nil {
+		blockColumn := blockTableColumn(*tbl)
+		for _, row := range tbl.Rows {
+			cell := cellByHeader(*tbl, row, blockColumn)
+			path := blockPathFromCell(cell)
+			if len(path) == 0 {
+				continue
+			}
+			blockURL := docURL + "#blocks"
+			if anchor := blockAnchorFromCell(cell, linkRefs); anchor != "" {
+				blockURL = docURL + "#" + anchor
+			}
+			addBlockPath(scopes, path, cleanInline(cellByHeader(*tbl, row, "description")), blockURL)
+		}
+	}
+
+	for _, sec := range blockSections(lines) {
+		sectionURL := docURL + "#" + slugifyAnchor(sec.Heading)
+		attrs := map[string]generatedAttr{}
+		for _, lookup := range sharedLookups(sec.Lines) {
+			mergeAttrs(attrs, sharedSchemas[lookup])
+		}
+		if tbl, _ := firstTable(sec.Lines, func(headers []string) bool {
+			return hasHeader(headers, "name") && hasHeader(headers, "type") && hasHeader(headers, "description")
+		}); tbl != nil {
+			mergeAttrs(attrs, attrsFromTable(*tbl, sectionURL))
+		}
+		if len(attrs) == 0 {
+			continue
+		}
+		for name, attr := range attrs {
+			attr.DocURL = sectionURL
+			attrs[name] = attr
+		}
+		// A block is documented under its own name, or under the headings of its parents.
+		scope := pathKey(sec.Path)
+		ensureScope(scopes, scope)
+		mergeAttrs(scopes[scope], attrs)
+	}
 }
 
 func configBlockUsageLabel(name string, lines []string) (string, bool) {
@@ -1830,103 +604,12 @@ func renderGeneratedFile(repoRoot string, components map[string]generatedCompone
 	}
 	buf.WriteString("}\n\n")
 
-	buf.WriteString("var ComponentAttrs = map[string]map[string]map[string]types.AttrInfo{\n")
-	for _, name := range componentNames {
-		component := components[name]
-		fmt.Fprintf(&buf, "\t%q: {\n", name)
-		scopeNames := sortedKeys(component.Scopes)
-		for _, scope := range scopeNames {
-			fmt.Fprintf(&buf, "\t\t%q: {\n", scope)
-			attrNames := sortedKeys(component.Scopes[scope])
-			for _, attrName := range attrNames {
-				attr := component.Scopes[scope][attrName]
-				fmt.Fprintf(&buf, "\t\t\t%q: {Doc: %q", attrName, attr.Doc)
-				if attr.DocURL != "" {
-					fmt.Fprintf(&buf, ", DocURL: %q", attr.DocURL)
-				}
-				if attr.Type != "" {
-					fmt.Fprintf(&buf, ", TypeName: %q", attr.Type)
-				}
-				if attr.Default != "" {
-					fmt.Fprintf(&buf, ", DefaultVal: %q", attr.Default)
-				}
-				if attr.Required {
-					buf.WriteString(", Required: true")
-				}
-				if attr.RequiresRef {
-					buf.WriteString(", RequiresRef: true")
-				}
-				if len(attr.EnumValues) > 0 {
-					buf.WriteString(", EnumValues: []string{")
-					for index, value := range attr.EnumValues {
-						if index > 0 {
-							buf.WriteString(", ")
-						}
-						fmt.Fprintf(&buf, "%q", value)
-					}
-					buf.WriteString("}")
-				}
-				if attr.IsBlock {
-					buf.WriteString(", IsBlock: true")
-				}
-				if attr.AllowsLabel {
-					buf.WriteString(", AllowsLabel: true")
-				}
-				if attr.Repeatable {
-					buf.WriteString(", Repeatable: true")
-				}
-				buf.WriteString("},\n")
-			}
-			buf.WriteString("\t\t},\n")
-		}
-		buf.WriteString("\t},\n")
-	}
-	buf.WriteString("}\n")
+	writeScopes(&buf, "ComponentAttrs", components)
 
 	buf.WriteString("\nvar ComponentExports = map[string]map[string]types.AttrInfo{\n")
 	for _, name := range componentNames {
-		component := components[name]
 		fmt.Fprintf(&buf, "\t%q: {\n", name)
-		exportNames := sortedKeys(component.Exports)
-		for _, exportName := range exportNames {
-			export := component.Exports[exportName]
-			fmt.Fprintf(&buf, "\t\t%q: {Doc: %q", exportName, export.Doc)
-			if export.DocURL != "" {
-				fmt.Fprintf(&buf, ", DocURL: %q", export.DocURL)
-			}
-			if export.Type != "" {
-				fmt.Fprintf(&buf, ", TypeName: %q", export.Type)
-			}
-			if export.Default != "" {
-				fmt.Fprintf(&buf, ", DefaultVal: %q", export.Default)
-			}
-			if export.Required {
-				buf.WriteString(", Required: true")
-			}
-			if export.RequiresRef {
-				buf.WriteString(", RequiresRef: true")
-			}
-			if len(export.EnumValues) > 0 {
-				buf.WriteString(", EnumValues: []string{")
-				for index, value := range export.EnumValues {
-					if index > 0 {
-						buf.WriteString(", ")
-					}
-					fmt.Fprintf(&buf, "%q", value)
-				}
-				buf.WriteString("}")
-			}
-			if export.IsBlock {
-				buf.WriteString(", IsBlock: true")
-			}
-			if export.AllowsLabel {
-				buf.WriteString(", AllowsLabel: true")
-			}
-			if export.Repeatable {
-				buf.WriteString(", Repeatable: true")
-			}
-			buf.WriteString("},\n")
-		}
+		writeAttrs(&buf, components[name].Exports)
 		buf.WriteString("\t},\n")
 	}
 	buf.WriteString("}\n")
@@ -1947,58 +630,8 @@ func renderGeneratedFile(repoRoot string, components map[string]generatedCompone
 	}
 	buf.WriteString("}\n")
 
-	buf.WriteString("\nvar ConfigurationBlockAttrs = map[string]map[string]map[string]types.AttrInfo{\n")
-	for _, name := range configBlockNames {
-		block := configBlocks[name]
-		fmt.Fprintf(&buf, "\t%q: {\n", name)
-		scopeNames := sortedKeys(block.Scopes)
-		for _, scope := range scopeNames {
-			fmt.Fprintf(&buf, "\t\t%q: {\n", scope)
-			attrNames := sortedKeys(block.Scopes[scope])
-			for _, attrName := range attrNames {
-				attr := block.Scopes[scope][attrName]
-				fmt.Fprintf(&buf, "\t\t\t%q: {Doc: %q", attrName, attr.Doc)
-				if attr.DocURL != "" {
-					fmt.Fprintf(&buf, ", DocURL: %q", attr.DocURL)
-				}
-				if attr.Type != "" {
-					fmt.Fprintf(&buf, ", TypeName: %q", attr.Type)
-				}
-				if attr.Default != "" {
-					fmt.Fprintf(&buf, ", DefaultVal: %q", attr.Default)
-				}
-				if attr.Required {
-					buf.WriteString(", Required: true")
-				}
-				if attr.RequiresRef {
-					buf.WriteString(", RequiresRef: true")
-				}
-				if len(attr.EnumValues) > 0 {
-					buf.WriteString(", EnumValues: []string{")
-					for index, value := range attr.EnumValues {
-						if index > 0 {
-							buf.WriteString(", ")
-						}
-						fmt.Fprintf(&buf, "%q", value)
-					}
-					buf.WriteString("}")
-				}
-				if attr.IsBlock {
-					buf.WriteString(", IsBlock: true")
-				}
-				if attr.AllowsLabel {
-					buf.WriteString(", AllowsLabel: true")
-				}
-				if attr.Repeatable {
-					buf.WriteString(", Repeatable: true")
-				}
-				buf.WriteString("},\n")
-			}
-			buf.WriteString("\t\t},\n")
-		}
-		buf.WriteString("\t},\n")
-	}
-	buf.WriteString("}\n")
+	buf.WriteString("\n")
+	writeScopes(&buf, "ConfigurationBlockAttrs", configBlocks)
 
 	knownProps := collectKnownProperties(components, configBlocks)
 	buf.WriteString("\nvar KnownProperties = []string{\n")
@@ -2078,14 +711,63 @@ func renderGeneratedFile(repoRoot string, components map[string]generatedCompone
 	return formatted, nil
 }
 
-func addBlockPath(scopes map[string]map[string]generatedAttr, parts []string, description, docURL string, repeatable bool) {
+// writeScopes writes one variable per block, then the table that lists them: a single literal is too large a
+// function for the WebAssembly compiler.
+func writeScopes(buf *bytes.Buffer, variable string, blocks map[string]generatedComponent) {
+	prefix := strings.ToLower(variable[:1]) + variable[1:] + "_"
+	part := func(name string) string { return prefix + strings.ReplaceAll(name, ".", "_") }
+	for _, name := range sortedKeys(blocks) {
+		fmt.Fprintf(buf, "var %s = map[string]map[string]types.AttrInfo{\n", part(name))
+		for _, scope := range sortedKeys(blocks[name].Scopes) {
+			fmt.Fprintf(buf, "\t%q: {\n", scope)
+			writeAttrs(buf, blocks[name].Scopes[scope])
+			buf.WriteString("\t},\n")
+		}
+		buf.WriteString("}\n\n")
+	}
+	fmt.Fprintf(buf, "var %s = map[string]map[string]map[string]types.AttrInfo{\n", variable)
+	for _, name := range sortedKeys(blocks) {
+		fmt.Fprintf(buf, "\t%q: %s,\n", name, part(name))
+	}
+	buf.WriteString("}\n")
+}
+
+func writeAttrs(buf *bytes.Buffer, attrs map[string]generatedAttr) {
+	for _, name := range sortedKeys(attrs) {
+		attr := attrs[name]
+		fmt.Fprintf(buf, "\t\t%q: {Doc: %q", name, attr.Doc)
+		for _, text := range []struct{ field, value string }{
+			{"DocURL", attr.DocURL}, {"TypeName", attr.Type}, {"DefaultVal", attr.Default},
+		} {
+			if text.value != "" {
+				fmt.Fprintf(buf, ", %s: %q", text.field, text.value)
+			}
+		}
+		if len(attr.EnumValues) > 0 {
+			fmt.Fprintf(buf, ", EnumValues: %#v", attr.EnumValues)
+		}
+		for _, flag := range []struct {
+			field string
+			set   bool
+		}{
+			{"Required", attr.Required}, {"RequiresRef", attr.RequiresRef}, {"IsBlock", attr.IsBlock},
+			{"AllowsLabel", attr.AllowsLabel}, {"Repeatable", attr.Repeatable},
+		} {
+			if flag.set {
+				fmt.Fprintf(buf, ", %s: true", flag.field)
+			}
+		}
+		buf.WriteString("},\n")
+	}
+}
+
+func addBlockPath(scopes map[string]map[string]generatedAttr, parts []string, description, docURL string) {
 	parentScope := pathKey(parts[:len(parts)-1])
 	ensureScope(scopes, parentScope)
 	ensureScope(scopes, pathKey(parts))
 	leaf := parts[len(parts)-1]
 	attr := scopes[parentScope][leaf]
 	attr.IsBlock = true
-	attr.Repeatable = repeatable
 	// By default, nested blocks do not allow labels
 	// Exceptions can be added by setting AllowsLabel = true in special cases
 	attr.AllowsLabel = false
@@ -3357,9 +2039,8 @@ func sharedLookups(lines []string) []string {
 
 func markdownTitle(lines []string) string {
 	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "# `") && strings.HasSuffix(trimmed, "`") {
-			return strings.TrimSuffix(strings.TrimPrefix(trimmed, "# `"), "`")
+		if title, ok := strings.CutPrefix(strings.TrimSpace(line), "# "); ok {
+			return strings.Trim(strings.TrimSpace(title), "`")
 		}
 	}
 	return ""
@@ -3433,31 +2114,50 @@ func sectionLines(lines []string, heading string) []string {
 	return lines[start:end]
 }
 
-func levelThreeSections(lines []string) []section {
+var blockHeading = regexp.MustCompile("^(#{3,6}) `([^`]+)`(.*)$")
+
+// blockSections returns the sections whose heading is a block name, with the names of the enclosing ones.
+// A section stops at the next heading, whatever its level.
+func blockSections(lines []string) []section {
 	var sections []section
-	var current *section
+	path := map[int]string{}
+	inCode, open := false, false
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "## ") {
-			if current != nil {
-				sections = append(sections, *current)
-				current = nil
+		if strings.HasPrefix(trimmed, "```") {
+			inCode = !inCode
+		}
+		if strings.HasPrefix(line, "## ") {
+			inCode = false // some pages forget to close a code block
+		}
+		if inCode || !strings.HasPrefix(trimmed, "#") {
+			if open {
+				last := &sections[len(sections)-1]
+				last.Lines = append(last.Lines, line)
 			}
 			continue
 		}
-		if strings.HasPrefix(trimmed, "### ") {
-			if current != nil {
-				sections = append(sections, *current)
+		level := len(trimmed) - len(strings.TrimLeft(trimmed, "#"))
+		for deeper := range path {
+			if deeper >= level {
+				delete(path, deeper)
 			}
-			current = &section{Name: cleanName(strings.TrimSpace(strings.TrimPrefix(trimmed, "### ")))}
+		}
+		match := blockHeading.FindStringSubmatch(trimmed)
+		if match == nil {
+			// "#### Arguments" under a block still describes that block.
+			open = open && level > 3 && len(path) > 0
 			continue
 		}
-		if current != nil {
-			current.Lines = append(current.Lines, line)
+		open = true
+		path[level] = match[2]
+		sec := section{Heading: strings.TrimSpace(strings.TrimLeft(trimmed, "#"))}
+		for l := 3; l <= level; l++ {
+			if path[l] != "" {
+				sec.Path = append(sec.Path, path[l])
+			}
 		}
-	}
-	if current != nil {
-		sections = append(sections, *current)
+		sections = append(sections, sec)
 	}
 	return sections
 }
@@ -3570,13 +2270,6 @@ func blockTableColumn(tbl table) string {
 		return "name"
 	}
 	return "block"
-}
-
-func repeatabilityForPath(pathRepeatability map[string]bool, pathParts []string) bool {
-	if len(pathParts) == 0 || pathRepeatability == nil {
-		return false
-	}
-	return pathRepeatability[pathKey(pathParts)]
 }
 
 func sortedKeys[T any](input map[string]T) []string {

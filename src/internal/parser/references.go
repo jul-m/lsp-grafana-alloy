@@ -5,7 +5,6 @@ import (
 	"strings"
 )
 
-var quotePattern = regexp.MustCompile(`(?s)"[^"]*"|'[^']*'`)
 var refPattern = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_.-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)`)
 var identifierRefPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z0-9_-]+)*$`)
 
@@ -95,11 +94,9 @@ func IsNumberLiteral(v string) bool {
 	return isNumberLiteral(v)
 }
 
-// ExtractRefs returns dotted references found in rhs, ignoring quoted strings and inline comments.
+// ExtractRefs returns dotted references found in rhs, ignoring strings and comments.
 func ExtractRefs(rhs string) []string {
-	rhs = StripInlineComment(rhs)
-	parts := quotePattern.ReplaceAllString(rhs, "")
-	matches := refPattern.FindAllStringSubmatch(parts, -1)
+	matches := refPattern.FindAllStringSubmatch(blankStringsAndComments(rhs, true), -1)
 	out := make([]string, 0, len(matches))
 	seen := map[string]bool{}
 	for _, m := range matches {
@@ -117,7 +114,7 @@ func ExtractRefs(rhs string) []string {
 // BareIdentifierReferenceDiagnostics reports unresolved bare identifiers used as map values.
 // Keys starting with "__" are treated as raw string fields and are not flagged here.
 func BareIdentifierReferenceDiagnostics(rhs string, rhsRange Range, blocks []Block) []Diagnostic {
-	clean := StripInlineComment(rhs)
+	clean := blankStringsAndComments(rhs, false)
 	lines := strings.Split(clean, "\n")
 	var out []Diagnostic
 	seen := map[string]bool{}

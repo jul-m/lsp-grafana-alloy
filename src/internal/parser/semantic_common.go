@@ -53,6 +53,11 @@ func scopeDisplay(component, scopeKey string) string {
 	return ScopeDisplay(component, scopeKey)
 }
 
+// isModuleBody reports whether the children of a block behave like top-level blocks.
+func isModuleBody(path []string) bool {
+	return path[len(path)-1] == "declare" || PathKey(path) == "foreach/template"
+}
+
 // walkBlocks performs a depth-first traversal and provides the current block path for each node.
 func walkBlocks(blocks []Block, path []string, fn func(block Block, path []string)) {
 	for _, block := range blocks {
@@ -60,8 +65,7 @@ func walkBlocks(blocks []Block, path []string, fn func(block Block, path []strin
 		copy(nextPath, path)
 		nextPath = append(nextPath, block.Name)
 		fn(block, nextPath)
-		if block.Name == "declare" {
-			// A declare body is a module scope: its children behave like top-level blocks.
+		if isModuleBody(nextPath) {
 			walkBlocks(block.Children, nil, fn)
 			continue
 		}

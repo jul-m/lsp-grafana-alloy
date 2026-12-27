@@ -1,0 +1,232 @@
+// Prints the arguments, blocks and exports of every Alloy component and configuration block as JSON,
+// read from the Go types that Alloy decodes its configuration into.
+//
+// This program is compiled inside the Alloy module by generate-alloy-registry, because it needs
+// Alloy's internal packages. The .txt extension keeps it out of this module's build.
+package main
+
+import (
+	"encoding"
+	"encoding/json"
+	"os"
+	"reflect"
+	"strings"
+	"time"
+
+	"github.com/grafana/alloy/internal/component"
+	_ "github.com/grafana/alloy/internal/component/all"
+	"github.com/grafana/alloy/internal/nodeconf/argument"
+	"github.com/grafana/alloy/internal/nodeconf/export"
+	"github.com/grafana/alloy/internal/nodeconf/foreach"
+	"github.com/grafana/alloy/internal/nodeconf/importsource"
+	"github.com/grafana/alloy/internal/runtime/logging"
+	"github.com/grafana/alloy/internal/runtime/tracing"
+	"github.com/grafana/alloy/internal/service"
+	"github.com/grafana/alloy/internal/service/cluster"
+	"github.com/grafana/alloy/internal/service/http"
+	"github.com/grafana/alloy/internal/service/labelstore"
+	"github.com/grafana/alloy/internal/service/livedebugging"
+	"github.com/grafana/alloy/internal/service/otel"
+	"github.com/grafana/alloy/internal/service/remotecfg"
+	"github.com/grafana/alloy/internal/service/ui"
+	"github.com/grafana/alloy/syntax"
+	"github.com/grafana/alloy/syntax/alloytypes"
+)
+
+type field struct {
+	Type       string `json:"type,omitempty"`
+	Required   bool   `json:"required,omitempty"`
+	Block      bool   `json:"block,omitempty"`
+	Repeatable bool   `json:"repeatable,omitempty"`
+	Label      bool   `json:"label,omitempty"`
+}
+
+type schema struct {
+	// Scopes maps a block path ("" for the component itself) to its fields.
+	Scopes  map[string]map[string]field `json:"scopes"`
+	Exports map[string]field            `json:"exports,omitempty"`
+}
+
+func main() {
+	out := struct {
+		Components   map[string]schema `json:"components"`
+		ConfigBlocks map[string]schema `json:"config_blocks"`
+	}{map[string]schema{}, map[string]schema{}}
+
+	for _, name := range component.AllNames() {
+		reg, ok := component.Get(name)
+		if !ok {
+			continue
+		}
+		s := schema{Scopes: scopesOf(reg.Args)}
+		if reg.Exports != nil {
+			s.Exports = scopesOf(reg.Exports)[""]
+		}
+		out.Components[name] = s
+	}
+
+	configBlocks := map[string]any{
+		"logging":                     logging.Options{},
+		"tracing":                     tracing.Options{},
+		foreach.BlockName:             foreach.Arguments{},
+		argument.BlockName:            argument.Arguments{},
+		export.BlockName:              export.Arguments{},
+		importsource.BlockNameFile:    importsource.FileArguments{},
+		importsource.BlockNameString:  importsource.StringArguments{},
+		importsource.BlockNameHTTP:    importsource.HTTPArguments{},
+		importsource.BlockNameGit:     importsource.GitArguments{},
+	}
+	for _, svc := range []service.Service{
+		&cluster.Service{}, &http.Service{}, &labelstore.Service{}, &livedebugging.Service{},
+		&otel.Service{}, &remotecfg.Service{}, &ui.Service{},
+	} {
+		if def := svc.Definition(); def.ConfigType != nil {
+			configBlocks[def.Name] = def.ConfigType
+		}
+	}
+	for name, args := range configBlocks {
+		out.ConfigBlocks[name] = schema{Scopes: scopesOf(args)}
+	}
+
+	enc := json.NewEncoder(os.Stdout)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(out); err != nil {
+		panic(err)
+	}
+}
+
+func scopesOf(v any) map[string]map[string]field {
+	scopes := map[string]map[string]field{"": {}}
+	if t := deref(reflect.TypeOf(v)); t != nil && t.Kind() == reflect.Struct {
+		walk(t, "", scopes, map[reflect.Type]bool{})
+	}
+	return scopes
+}
+
+// walk follows the tag rules documented in Alloy's syntax/internal/syntaxtags package.
+func walk(t reflect.Type, scope string, scopes map[string]map[string]field, visiting map[reflect.Type]bool) {
+	if visiting[t] {
+		return // recursive block, such as stage.match in loki.process
+	}
+	visiting[t] = true
+	defer delete(visiting, t)
+	if scopes[scope] == nil {
+		scopes[scope] = map[string]field{}
+	}
+
+	for _, f := range reflect.VisibleFields(t) {
+		tag, tagged := f.Tag.Lookup("alloy")
+		name, rawOptions, _ := strings.Cut(tag, ",")
+		if !tagged {
+			continue
+		}
+		options := map[string]bool{}
+		for _, option := range strings.Split(rawOptions, ",") {
+			options[option] = true
+		}
+		ft := deref(f.Type)
+		switch {
+		case options["squash"]:
+			delete(visiting, t)
+			walk(ft, scope, scopes, visiting)
+			visiting[t] = true
+		case options["enum"]:
+			// A list of one-of blocks: `stage` in loki.process gives stage.json, stage.regex, etc.
+			element := ft
+			if ft.Kind() == reflect.Slice || ft.Kind() == reflect.Array {
+				element = deref(ft.Elem())
+			}
+			for _, inner := range reflect.VisibleFields(element) {
+				innerName, _, _ := strings.Cut(inner.Tag.Get("alloy"), ",")
+				if innerName != "" {
+					addBlock(name+"."+innerName, inner.Type, true, false, scope, scopes, visiting)
+				}
+			}
+		case options["block"]:
+			repeatable := ft.Kind() == reflect.Slice || ft.Kind() == reflect.Array
+			addBlock(name, ft, repeatable, !options["optional"], scope, scopes, visiting)
+		case options["attr"]:
+			scopes[scope][name] = field{Type: typeName(f.Type), Required: !options["optional"]}
+		}
+	}
+}
+
+func addBlock(name string, t reflect.Type, repeatable, required bool, scope string, scopes map[string]map[string]field, visiting map[reflect.Type]bool) {
+	t = deref(t)
+	if t.Kind() == reflect.Slice || t.Kind() == reflect.Array {
+		t = deref(t.Elem())
+	}
+	path := name
+	if scope != "" {
+		path = scope + "/" + name
+	}
+	entry := field{Block: true, Repeatable: repeatable, Required: required}
+	if t.Kind() == reflect.Struct {
+		entry.Label = hasLabel(t)
+		walk(t, path, scopes, visiting)
+	}
+	scopes[scope][name] = entry
+}
+
+func hasLabel(t reflect.Type) bool {
+	for _, f := range reflect.VisibleFields(t) {
+		if f.Tag.Get("alloy") == ",label" {
+			return true
+		}
+	}
+	return false
+}
+
+var (
+	textUnmarshaler = reflect.TypeFor[encoding.TextUnmarshaler]()
+	capsule         = reflect.TypeFor[syntax.Capsule]()
+)
+
+// typeName returns the Alloy type of a Go type. It is "", or "object" inside a list or a map, when the type
+// is specific to a component, such as a receiver.
+func typeName(t reflect.Type) string {
+	t = deref(t)
+	pointer := reflect.PointerTo(t)
+	switch {
+	case t == reflect.TypeFor[time.Duration]():
+		return "duration"
+	case t == reflect.TypeFor[alloytypes.Secret]():
+		return "secret"
+	case t == reflect.TypeFor[alloytypes.OptionalSecret]():
+		return "string|secret"
+	case t.Kind() == reflect.Interface && t.NumMethod() == 0:
+		return "any"
+	case t.Kind() == reflect.Interface, t.Implements(capsule), pointer.Implements(capsule):
+		return ""
+	case t.Implements(textUnmarshaler), pointer.Implements(textUnmarshaler):
+		return "string"
+	}
+	switch t.Kind() {
+	case reflect.String:
+		return "string"
+	case reflect.Bool:
+		return "bool"
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64,
+		reflect.Float32, reflect.Float64:
+		return "number"
+	case reflect.Slice, reflect.Array:
+		if inner := typeName(t.Elem()); inner != "" {
+			return "list(" + inner + ")"
+		}
+		return "list(object)"
+	case reflect.Map:
+		if inner := typeName(t.Elem()); inner != "" {
+			return "map(" + inner + ")"
+		}
+		return "map(object)"
+	}
+	return ""
+}
+
+func deref(t reflect.Type) reflect.Type {
+	for t != nil && t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	return t
+}

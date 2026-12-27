@@ -16,7 +16,7 @@ func TestParseComponentDocReadsBlocksTableWithNameHeader(t *testing.T) {
 	componentRoot := filepath.Join("..", "..", "..", "submodules", "alloy", "docs", "sources", "reference", "components")
 	path := filepath.Join(componentRoot, "loki", "loki.source.azure_event_hubs.md")
 
-	component, ok, err := parseComponentDoc(path, componentRoot, map[string]map[string]generatedAttr{}, repeatabilityCatalog{})
+	component, ok, err := parseComponentDoc(path, componentRoot, map[string]map[string]generatedAttr{})
 	if err != nil {
 		t.Fatalf("parseComponentDoc failed: %v", err)
 	}
@@ -36,33 +36,6 @@ func TestParseComponentDocReadsBlocksTableWithNameHeader(t *testing.T) {
 	}
 }
 
-func TestParseComponentDocDetectsRepeatableStageBlocks(t *testing.T) {
-	componentRoot := filepath.Join("..", "..", "..", "submodules", "alloy", "docs", "sources", "reference", "components")
-	path := filepath.Join(componentRoot, "loki", "loki.process.md")
-	repeatability := repeatabilityCatalog{Components: map[string]map[string]bool{
-		"loki.process": {
-			"stage.match": true,
-		},
-	}}
-
-	component, ok, err := parseComponentDoc(path, componentRoot, map[string]map[string]generatedAttr{}, repeatability)
-	if err != nil {
-		t.Fatalf("parseComponentDoc failed: %v", err)
-	}
-	if !ok {
-		t.Fatalf("expected component doc to be parsed")
-	}
-
-	rootAttrs := component.Scopes[""]
-	stageMatch, ok := rootAttrs["stage.match"]
-	if !ok || !stageMatch.IsBlock {
-		t.Fatalf("expected stage.match nested block in root scope, got: %+v", rootAttrs)
-	}
-	if !stageMatch.Repeatable {
-		t.Fatalf("expected stage.match to be marked repeatable")
-	}
-}
-
 func TestParseComponentDocUsesSharedExportedFieldsLookup(t *testing.T) {
 	componentRoot := filepath.Join("..", "..", "..", "submodules", "alloy", "docs", "sources", "reference", "components")
 	sharedRoot := filepath.Join("..", "..", "..", "submodules", "alloy", "docs", "sources", "shared")
@@ -71,7 +44,7 @@ func TestParseComponentDocUsesSharedExportedFieldsLookup(t *testing.T) {
 		t.Fatalf("parseSharedSchemas failed: %v", err)
 	}
 	path := filepath.Join(componentRoot, "prometheus", "prometheus.exporter.unix.md")
-	component, ok, err := parseComponentDoc(path, componentRoot, sharedSchemas, repeatabilityCatalog{})
+	component, ok, err := parseComponentDoc(path, componentRoot, sharedSchemas)
 	if err != nil {
 		t.Fatalf("parseComponentDoc failed: %v", err)
 	}
@@ -83,18 +56,62 @@ func TestParseComponentDocUsesSharedExportedFieldsLookup(t *testing.T) {
 	}
 }
 
-func TestLoadRepeatabilityCatalogFromAlloyLibrary(t *testing.T) {
-	repoRoot := filepath.Join("..", "..", "..", "submodules", "alloy")
-	catalog, err := loadRepeatabilityCatalog(repoRoot)
-	if err != nil {
-		t.Fatalf("loadRepeatabilityCatalog failed: %v", err)
-	}
+func TestSchemaCompletesDocumentation(t *testing.T) {
+	documented := map[string]generatedComponent{"loki.demo": {
+		Name: "loki.demo",
+		Scopes: map[string]map[string]generatedAttr{
+			"": {
+				"labels":    {Doc: "Labels.", Type: "`map(string)`", Required: true},
+				"port":      {Doc: "Port.", Type: "`int`"},
+				"misplaced": {Doc: "Belongs to another block."},
+			},
+			"rule": {"limit": {Doc: "Limit."}},
+		},
+	}}
+	applyComponentSchemas(documented, map[string]blockSchema{
+		"loki.demo": {Scopes: map[string]map[string]schemaField{
+			"": {
+				"labels": {Type: "map(string)"},
+				"port":   {Type: "number"},
+				"hidden": {Type: "bool", Required: true},
+				"stage":  {Block: true},
+			},
+			"stage":      {"rule": {Block: true, Repeatable: true}},
+			"stage/rule": {"limit": {Type: "string"}},
+		}},
+		"loki.undocumented": {Scopes: map[string]map[string]schemaField{"": {}}},
+	})
 
-	componentPaths, ok := catalog.Components["loki.process"]
-	if !ok {
-		t.Fatalf("expected loki.process repeatability metadata to be present")
+	root := documented["loki.demo"].Scopes[""]
+	if root["labels"].Required || root["labels"].Doc != "Labels." {
+		t.Fatalf("the schema decides what is required and keeps the documentation, got %+v", root["labels"])
 	}
-	if !componentPaths["stage.match"] {
-		t.Fatalf("expected stage.match to be repeatable in loki.process metadata")
+	if root["port"].Type != "`int`" {
+		t.Fatalf("a compatible documented type is more precise and must be kept, got %+v", root["port"])
+	}
+	if !root["hidden"].Required || root["hidden"].Type != "`bool`" {
+		t.Fatalf("an undocumented argument must be added, got %+v", root["hidden"])
+	}
+	if _, ok := root["misplaced"]; ok {
+		t.Fatal("an argument unknown to Alloy must be dropped")
+	}
+	if limit := documented["loki.demo"].Scopes["stage/rule"]["limit"]; limit.Doc != "Limit." || limit.Type != "`string`" {
+		t.Fatalf("documentation must be found from the innermost block name, got %+v", limit)
+	}
+	if !documented["loki.demo"].Scopes["stage"]["rule"].Repeatable {
+		t.Fatal("stage/rule must be repeatable")
+	}
+	if _, ok := documented["loki.undocumented"]; !ok {
+		t.Fatal("an undocumented component must be added")
+	}
+}
+
+func TestEmbeddedSchemaCoversAlloy(t *testing.T) {
+	schema, err := loadSchema()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !schema.Components["loki.process"].Scopes[""]["stage.match"].Repeatable {
+		t.Fatal("stage.match must be repeatable in loki.process")
 	}
 }

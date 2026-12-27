@@ -14,6 +14,11 @@ func resolveReferenceType(blocks []Block, text, expr string, schema SemanticSche
 	if !IsResolvableReference(ref) {
 		return referenceResolution{}
 	}
+	if prefix, ok := referencePrefix(ref); ok {
+		if resolved := resolveReferenceType(blocks, text, prefix, schema); resolved.exists {
+			return referenceResolution{ref: ref, exists: true, isRef: true}
+		}
+	}
 	parts := strings.Split(ref, ".")
 	if len(parts) < 2 {
 		return referenceResolution{ref: ref, isRef: true}
@@ -34,6 +39,15 @@ func resolveReferenceType(blocks []Block, text, expr string, schema SemanticSche
 		}
 	}
 	return referenceResolution{ref: ref, isRef: true}
+}
+
+// referencePrefix drops the last field of a reference: x.y.export.key reads key from an exported object.
+func referencePrefix(ref string) (string, bool) {
+	i := strings.LastIndex(ref, ".")
+	if i < 0 || !IsResolvableReference(ref[:i]) {
+		return "", false
+	}
+	return ref[:i], true
 }
 
 func componentAndLabelExists(blocks []Block, componentName, label string) bool {
