@@ -24,8 +24,6 @@ func NormalizeTypeName(typeName string) string {
 func CanonicalTypeName(typeName string) string {
 	typeName = NormalizeTypeName(typeName)
 	switch {
-	case typeName == "receiver" || typeName == "logsreceiver" || typeName == "metricsreceiver" || typeName == "profilesreceiver":
-		return "receiver"
 	case strings.HasPrefix(typeName, "[]"):
 		return "list(" + CanonicalTypeName(strings.TrimPrefix(typeName, "[]")) + ")"
 	case strings.HasPrefix(typeName, "array(") && strings.HasSuffix(typeName, ")"):
@@ -58,6 +56,14 @@ func CanonicalTypeName(typeName string) string {
 	}
 }
 
+func isReceiverType(typeName string) bool {
+	switch typeName {
+	case "receiver", "logsreceiver", "metricsreceiver", "profilesreceiver", "consumer":
+		return true
+	}
+	return false
+}
+
 func isTargetListType(typeName string) bool {
 	typeName = CanonicalTypeName(typeName)
 	return typeName == "list(target)" || typeName == "list(map(string))"
@@ -67,8 +73,14 @@ func isTargetListType(typeName string) bool {
 func TypesCompatible(expectedType, actualType string) bool {
 	expected := CanonicalTypeName(expectedType)
 	actual := CanonicalTypeName(actualType)
-	if expected == "receiver" && actual == "receiver" {
-		return true
+	if expectedInner, ok := listInnerType(expected); ok {
+		if actualInner, ok := listInnerType(actual); ok && isReceiverType(expectedInner) && isReceiverType(actualInner) {
+			return TypesCompatible(expectedInner, actualInner)
+		}
+	}
+	// The documentation does not always say which kind of receiver it means.
+	if isReceiverType(expected) && isReceiverType(actual) {
+		return expected == actual || expected == "receiver" || actual == "receiver"
 	}
 	if expected == "" || actual == "" {
 		return true

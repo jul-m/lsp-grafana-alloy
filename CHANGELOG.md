@@ -8,8 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-27
+
+### Changed
+
+- Arguments, blocks, types and requirements now come from Alloy's Go types instead of its documentation. This adds
+  more than 1,800 arguments and blocks that were missing, and removes those that Alloy does not accept.
+- Connecting a receiver of the wrong kind, such as logs sent to a metrics input, is reported.
+
 ### Fixed
 
+- Valid configurations are no longer rejected: 77 of the 199 configurations shipped with Alloy showed false errors.
+  They were caused by missing components, arguments and blocks, functions such as `array.concat`, indexed or computed
+  values, comments inside lists, dotted text inside strings, and components inside `foreach`.
 - The extension declares the VS Code version it really needs: 1.82 or later.
 
 ## [0.4.0] - 2026-12-27
@@ -25,5 +36,6 @@ First public release, based on Alloy v1.22.0.
 - VS Code extension, packaged as a VSIX. It replaces the unpublished builds with the
   `grafana.vscode-grafana-alloy-lsp` identifier, which must be uninstalled first.
 
-[Unreleased]: https://github.com/jul-m/lsp-grafana-alloy/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/jul-m/lsp-grafana-alloy/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/jul-m/lsp-grafana-alloy/releases/tag/v0.4.1
 [0.4.0]: https://github.com/jul-m/lsp-grafana-alloy/releases/tag/v0.4.0

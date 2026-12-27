@@ -48,9 +48,10 @@ check:
 generate:
 	go run ./src/cmd/generate-alloy-registry -repo $(ALLOY_REPO) -out ./src/registry/alloy_generated.go
 
-# Also refreshes repeatability_cache.json, which requires compiling Alloy (several minutes).
+# Also reads the schema from the Alloy sources again, which compiles Alloy (several minutes the first time).
 generate-full:
-	ALLOY_REPEATABILITY_FORCE_REBUILD=1 $(MAKE) generate
+	go run ./src/cmd/generate-alloy-registry -repo $(ALLOY_REPO) -refresh-schema ./src/cmd/generate-alloy-registry/alloy_schema.json
+	$(MAKE) generate
 
 submodule-init:
 	git submodule update --init --recursive

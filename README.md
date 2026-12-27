@@ -22,7 +22,8 @@ clients only translate protocol messages.
   `import.git`, `import.http` or `import.string` are not loaded, and their components are accepted without
   checks.
 - Formatting through the Alloy syntax parser and printer.
-- Component and configuration metadata generated from the Alloy v1.22.0 documentation.
+- Component metadata generated from the Alloy v1.22.0 sources and documentation, and checked against the
+  configurations shipped with Alloy.
 
 ## Using the server
 
@@ -95,7 +96,7 @@ make test
 ```
 
 `make generate` is enough when only the generator changes: it reuses the versioned
-`src/cmd/generate-alloy-registry/repeatability_cache.json`, which lists the blocks that can be repeated.
+`src/cmd/generate-alloy-registry/alloy_schema.json`, extracted from Alloy's Go types.
 
 Then review the generated diff, since components can be added or removed upstream, and update the Alloy version
 given in this file.

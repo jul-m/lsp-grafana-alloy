@@ -38,11 +38,11 @@ func contextPathInParserFile(file *parser.File, cursorLine, cursorChar int) []st
 	return stripDeclarePrefix(path)
 }
 
-// stripDeclarePrefix makes a path relative to the innermost enclosing declare:
-// the body of a declare is a module scope that behaves like the top level.
+// stripDeclarePrefix makes a path relative to the innermost enclosing declare or
+// foreach template: their body is a module scope that behaves like the top level.
 func stripDeclarePrefix(path []string) []string {
 	for i := len(path) - 1; i >= 0; i-- {
-		if path[i] == "declare" {
+		if path[i] == "declare" || (path[i] == "template" && i > 0 && path[i-1] == "foreach") {
 			return path[i+1:]
 		}
 	}

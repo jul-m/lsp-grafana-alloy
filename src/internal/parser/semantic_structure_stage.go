@@ -12,7 +12,7 @@ func structureDiagnostics(file *File, schema SemanticSchema) []Diagnostic {
 	out := make([]Diagnostic, 0, 64)
 	out = append(out, topLevelDuplicateDiagnostics(file.Blocks, schema)...)
 	walkBlocks(file.Blocks, nil, func(block Block, path []string) {
-		if block.Name == "declare" {
+		if isModuleBody(path) {
 			out = append(out, topLevelDuplicateDiagnostics(block.Children, SchemaAt(schema, block.NameRange.Start))...)
 		}
 	})

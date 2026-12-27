@@ -25,6 +25,7 @@ func typeResolutionDiagnostics(file *File, text string, schema SemanticSchema) [
 		if strings.TrimSpace(rawRHS) == "" {
 			rawRHS = rhs
 		}
+		rhs = blankStringsAndComments(rhs, false)
 
 		if mapKeyDiags := requiredMapKeyDiagnostics(ctx.componentName, ctx.attr.Name, ctx.info.TypeName, rawRHS, rhsRange); len(mapKeyDiags) > 0 {
 			out = append(out, mapKeyDiags...)
@@ -167,7 +168,7 @@ func mapValueInnerType(typeName string) (string, bool) {
 
 func validateLiteralType(rhs, typeName string, blocks []Block, text string, schema SemanticSchema) string {
 	typeName = NormalizeTypeName(typeName)
-	if typeName == "" {
+	if typeName == "" || isComputedValue(rhs) {
 		return ""
 	}
 	if constType, ok := builtinConstantType(rhs); ok {
@@ -725,6 +726,9 @@ func mapEntrySeparator(entry string) int {
 }
 
 func validateAssignedValueType(rhs, expectedType string, blocks []Block, text string, schema SemanticSchema) string {
+	if isComputedValue(rhs) {
+		return ""
+	}
 	if isFunctionCall(rhs) {
 		return validateFunctionCall(rhs, expectedType, blocks, text, schema)
 	}
@@ -744,7 +748,8 @@ func validateAssignedValueType(rhs, expectedType string, blocks []Block, text st
 
 func validateListLiteralType(rhs string, rhsRange Range, typeName string, blocks []Block, text string, schema SemanticSchema) []Diagnostic {
 	typeName = NormalizeTypeName(typeName)
-	if !strings.HasPrefix(typeName, "list(") {
+	// The generic check handles function calls, from their return type.
+	if !strings.HasPrefix(typeName, "list(") || isFunctionCall(rhs) || isComputedValue(rhs) {
 		return nil
 	}
 	if resolved := resolveReferenceType(blocks, text, rhs, schema); resolved.isRef {
