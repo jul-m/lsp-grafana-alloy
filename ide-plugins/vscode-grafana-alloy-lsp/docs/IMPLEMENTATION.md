@@ -18,8 +18,8 @@ stderr, because stdout carries the JSON-RPC stream.
 
 ## Web
 
-`src/web/extension.ts` runs the same WebAssembly file in a Web Worker (`src/web/wasm-lsp-worker.ts`). This path has
-no automated tests and is experimental. It has no file system access, so only modules open in the editor are
+`src/web/extension.ts` runs the same WebAssembly file in a Web Worker (`src/web/wasm-lsp-worker.ts`). A test runs
+the worker in Node.js, not in a browser, so this path is still experimental. It has no file system access, so only modules open in the editor are
 resolved.
 
 ## Build output

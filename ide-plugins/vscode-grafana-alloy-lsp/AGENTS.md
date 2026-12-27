@@ -28,7 +28,7 @@ It does not own Alloy semantic rules.
 ## Runtime Entrypoints
 - `src/node/extension.ts`: desktop/node entrypoint; starts a language client over stdio.
 - `src/node/wasm-lsp-server.ts`: Node bridge process that loads `dist/web/wasm/lsp-parser.wasm`, wires `wasm_exec.js`, and forwards JSON-RPC between VS Code and the Go WASM exports.
-- `src/web/extension.ts`: web entrypoint; runs the WASM server in a Web Worker (`src/web/wasm-lsp-worker.ts`). Experimental, no automated tests.
+- `src/web/extension.ts`: web entrypoint; runs the WASM server in a Web Worker (`src/web/wasm-lsp-worker.ts`). Experimental: `src/test/suite/webWorker.test.ts` runs the worker outside a browser.
 - `src/common/client.ts`: shared client options, document selector, markdown trust settings, and the internal `alloy.showReferences` command used by code lenses.
 
 ## Product And Build Map
@@ -87,7 +87,7 @@ Test heuristics:
 
 ## Runtime-Specific Notes
 - Desktop/node is the primary working runtime path today.
-- Web mode has no automated tests and no file system access (imported modules resolve only when open); do not assume parity with desktop.
+- Web mode has no test in a browser and no file system access (imported modules resolve only when open); do not assume parity with desktop.
 - `src/node/extension.ts` passes `ALLOY_WASM_DIR` and `ALLOY_LSP_DEBUG` to the bridge process.
 - `src/node/wasm-lsp-server.ts` supports bridge logging via `ALLOY_LSP_LOG_FILE` and debug payload logging via `ALLOY_LSP_DEBUG`.
 - Shared markdown options in `src/common/client.ts` enable HTML support but keep hovers untrusted: they include text from user modules, which must not carry `command:` links.
