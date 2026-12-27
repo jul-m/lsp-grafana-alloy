@@ -1,12 +1,15 @@
 version: 2
 updates:
-  # One pull request per ecosystem, major versions included.
+  # One pull request per ecosystem, major versions included, and one for its security updates.
   - package-ecosystem: gomod
     directory: /
     schedule:
       interval: monthly
     groups:
       go-dependencies:
+        patterns: ["*"]
+      go-dependencies-security:
+        applies-to: security-updates
         patterns: ["*"]
 
   # Ignored updates depend on the minimum VS Code version (engines.vscode) and would block the whole group:
@@ -27,6 +30,9 @@ updates:
     groups:
       npm-dependencies:
         patterns: ["*"]
+      npm-dependencies-security:
+        applies-to: security-updates
+        patterns: ["*"]
 
   - package-ecosystem: github-actions
     directory: /
@@ -34,4 +40,7 @@ updates:
       interval: monthly
     groups:
       github-actions:
+        patterns: ["*"]
+      github-actions-security:
+        applies-to: security-updates
         patterns: ["*"]
