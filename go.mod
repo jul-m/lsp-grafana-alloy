@@ -1,6 +1,6 @@
 module github.com/jul-m/lsp-grafana-alloy
 
-go 1.27.3
+go 1.27.5
 
 require (
 	github.com/grafana/alloy/syntax v0.1.3
