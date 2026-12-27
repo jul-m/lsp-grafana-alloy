@@ -17,6 +17,8 @@ jobs:
       PLUGIN: ide-plugins/vscode-grafana-alloy-lsp
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true # the generator tests read the Alloy documentation
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -43,7 +45,7 @@ jobs:
           npm ci
           npx vsce package --out "$GITHUB_WORKSPACE/release/vscode-grafana-alloy-lsp-${VERSION#v}.vsix"
           npm run verify
-          xvfb-run -a node ./dist/test/runTest.js
+          xvfb-run -a node --network-family-autoselection-attempt-timeout=5000 ./dist/test/runTest.js
       - name: Checksums
         working-directory: release
         run: sha256sum -- * > SHA256SUMS
