@@ -77,8 +77,7 @@ Recommended validation routes:
 - `src/test/suite/index.ts`: Mocha loader for compiled `*.test.js` files.
 - `src/test/suite/extension.test.ts`: editor-facing extension behavior tests.
 - `src/test/suite/lsp.integration.test.ts`: black-box protocol/integration tests against the extension runtime.
-- `src/test/visualProof.ts`: Playwright-based visual proof harness for hover/completion screenshots in an Extension Development Host.
-- `examples/`: `.alloy` fixtures used by tests and manual validation.
+- `../../examples/`: `.alloy` fixtures shared with the backend tests.
 
 Test heuristics:
 - Prefer substring-based cursor lookup in integration tests.
@@ -116,12 +115,9 @@ Test heuristics:
 - Node/Web drift because only one entrypoint was updated.
 - Fragile tests pinned to fixture offsets.
 - Editing or depending on `dist/` manually instead of rebuilding it.
-- Treating root scratch files as product code.
 
 ## Scratch And Non-Canonical Areas
 - `dist/`: generated output; safe to regenerate.
-- `artifacts/`: debug/visual/manual repro outputs, not product code.
-- Root files such as `patch.go`, `patch_end.py`, `patch_string.py`, and `print_auth.go` are ad-hoc scratch/debug helpers, not part of the extension build graph.
 - `node_modules/` and `.vscode-test/` are environment/runtime support, not source.
 
 ## Debugging Notes

@@ -1,0 +1,14 @@
+{
+  // The web worker is loaded as a classic script, so it must not be compiled to a CommonJS module.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "es2020",
+    "moduleResolution": "bundler",
+    "moduleDetection": "legacy",
+    "types": ["node"],
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["src/web/wasm-lsp-worker.ts"],
+  "exclude": ["node_modules"]
+}

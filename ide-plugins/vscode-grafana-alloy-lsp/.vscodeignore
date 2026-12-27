@@ -4,7 +4,6 @@ src/**
 scripts/**
 artifacts/**
 docs/**
-examples/**
 wasm/**
 dist/test/**
 dist/**/*.map
@@ -12,7 +11,7 @@ dist/**/*.d.ts
 .gitignore
 .vscodeignore
 AGENTS.md
-tsconfig.json
+tsconfig*.json
 verify-build.js
 webpack.config.js
 package-lock.json

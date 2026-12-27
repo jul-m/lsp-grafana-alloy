@@ -22,6 +22,10 @@ const checks = [
     check: () => fs.existsSync('dist/web/extension.js')
   },
   {
+    name: 'Web worker compiled as a classic script',
+    check: () => !/^export |defineProperty\(exports/m.test(fs.readFileSync('dist/web/wasm-lsp-worker.js', 'utf8'))
+  },
+  {
     name: 'WASM bridge server compiled',
     check: () => fs.existsSync('dist/node/wasm-lsp-server.js')
   },

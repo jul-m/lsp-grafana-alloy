@@ -1,24 +1,37 @@
 version: 2
 updates:
+  # One pull request per ecosystem, major versions included.
   - package-ecosystem: gomod
     directory: /
     schedule:
       interval: monthly
     groups:
-      go:
+      go-dependencies:
         patterns: ["*"]
+
+  # Ignored updates depend on the minimum VS Code version (engines.vscode) and would block the whole group:
+  # - @types/vscode must not be newer than engines.vscode, and @types/node follows the Node.js version of VS Code.
+  # - vscode-languageclient 10 and later require VS Code 1.91, and vscode-jsonrpc must match its version.
   - package-ecosystem: npm
     directory: /ide-plugins/vscode-grafana-alloy-lsp
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "@types/vscode"
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "vscode-languageclient"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "vscode-jsonrpc"
+        update-types: ["version-update:semver-major"]
     groups:
-      npm:
+      npm-dependencies:
         patterns: ["*"]
-        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
     groups:
-      actions:
+      github-actions:
         patterns: ["*"]
