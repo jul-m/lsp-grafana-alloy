@@ -26,7 +26,7 @@ func parserDiagnosticsWithFallbackVirtualClosings(doc *document) []protocol.Diag
 	if len(events) == 0 {
 		diags := make([]protocol.Diagnostic, 0, len(doc.file.Diagnostics))
 		for _, d := range doc.file.Diagnostics {
-			diags = append(diags, parserDiagToLSP(d))
+			diags = append(diags, parserDiagToLSP(doc.text, d))
 		}
 		return diags
 	}
@@ -39,7 +39,7 @@ func parserDiagnosticsWithFallbackVirtualClosings(doc *document) []protocol.Diag
 			replacedEOFDiagnostics = true
 			continue
 		}
-		diags = append(diags, parserDiagToLSP(d))
+		diags = append(diags, parserDiagToLSP(doc.text, d))
 	}
 
 	if replacedEOFDiagnostics {
@@ -73,13 +73,13 @@ func semanticDiagnostics(doc *document) []protocol.Diagnostic {
 	}
 	out := make([]protocol.Diagnostic, 0, len(doc.analysis.SemanticDiagnostics))
 	for _, d := range doc.analysis.SemanticDiagnostics {
-		out = append(out, parserDiagToLSP(d))
+		out = append(out, parserDiagToLSP(doc.text, d))
 	}
 	return out
 }
 
-func parserDiagToLSP(d parser.Diagnostic) protocol.Diagnostic {
-	return serverDiagnostic(d.Message, diagnosticSeverityFromParser(d.Severity), lspRange(d.Range))
+func parserDiagToLSP(text string, d parser.Diagnostic) protocol.Diagnostic {
+	return serverDiagnostic(d.Message, diagnosticSeverityFromParser(d.Severity), lspRange(text, d.Range))
 }
 
 func diagnosticSeverityFromParser(severity int) protocol.DiagnosticSeverity {

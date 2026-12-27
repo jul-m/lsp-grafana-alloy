@@ -25,7 +25,7 @@ func typeResolutionDiagnostics(file *File, text string, schema SemanticSchema) [
 		if strings.TrimSpace(rawRHS) == "" {
 			rawRHS = rhs
 		}
-		rhs = blankStringsAndComments(rhs, false)
+		rhs = BlankStringsAndComments(rhs, false)
 
 		if mapKeyDiags := requiredMapKeyDiagnostics(ctx.componentName, ctx.attr.Name, ctx.info.TypeName, rawRHS, rhsRange); len(mapKeyDiags) > 0 {
 			out = append(out, mapKeyDiags...)
@@ -558,7 +558,7 @@ func exactValueRangeInRange(text string, container Range, value string) (Range, 
 		return Range{}, false
 	}
 
-	lines := splitLines(text)
+	lines := Lines(text)
 	segment := ExtractTextForRange(lines, container)
 	if segment == "" {
 		return Range{}, false
@@ -575,7 +575,7 @@ func exactValueRangeInRange(text string, container Range, value string) (Range, 
 }
 
 func rawTextForRange(text string, r Range) string {
-	lines := splitLines(text)
+	lines := Lines(text)
 	if r.Start.Line < 0 || r.End.Line < 0 || r.Start.Line >= len(lines) || r.End.Line >= len(lines) {
 		return ""
 	}

@@ -15,6 +15,25 @@ func (h *Handler) codeLens(_ *glsp.Context, params *protocol.CodeLensParams) ([]
 		return nil, nil
 	}
 
+	ideConfig := h.getIDEConfig()
+	if ideConfig.ShowReferencesCommand == nil {
+		return nil, nil
+	}
+
+	counts := map[parser.BlockReferenceNode]int{}
+	for _, occurrence := range scanReferenceOccurrences(doc.text) {
+		for ref := occurrence.ref; ; { // x.y.export.field also refers to x.y
+			if node, ok := parser.BlockReferenceNodeFromReference(ref); ok {
+				counts[node]++
+			}
+			i := strings.LastIndex(ref, ".")
+			if i < 0 {
+				break
+			}
+			ref = ref[:i]
+		}
+	}
+
 	var lenses []protocol.CodeLens
 	flatBlocks := parser.FlatBlocks(doc.file.Blocks)
 
@@ -24,30 +43,13 @@ func (h *Handler) codeLens(_ *glsp.Context, params *protocol.CodeLensParams) ([]
 			continue
 		}
 
-		// Qualifed name: type.label
-		// Note: scanReferenceOccurrences uses a regex that matches occurrences in the text.
-		prefix := block.Name + "." + label + "."
-
-		// Counting occurrences
-		count := 0
-		occurrences := scanReferenceOccurrences(doc.text)
-		for _, occ := range occurrences {
-			if strings.HasPrefix(occ.ref, prefix) {
-				count++
-			}
-		}
-
+		count := counts[parser.BlockReferenceNode{ComponentName: block.Name, Label: label}]
 		if count > 0 {
 			title := fmt.Sprintf("%d reference", count)
 			if count > 1 {
 				title = fmt.Sprintf("%d references", count)
 			}
 
-			// Define show references command based on client info
-			ideConfig := h.getIDEConfig()
-			if ideConfig.ShowReferencesCommand == nil {
-				continue
-			}
 			command := *ideConfig.ShowReferencesCommand
 
 			// Note: For VS Code "editor.action.showReferences", the arguments must be:
@@ -57,16 +59,13 @@ func (h *Handler) codeLens(_ *glsp.Context, params *protocol.CodeLensParams) ([]
 			// However, some versions of the VS Code LSP client or the command itself
 			// are very picky about the JSON structure of the Position.
 			lenses = append(lenses, protocol.CodeLens{
-				Range: lspRange(block.NameRange),
+				Range: lspRange(doc.text, block.NameRange),
 				Command: &protocol.Command{
 					Title:   title,
 					Command: command,
 					Arguments: []any{
 						doc.uri,
-						protocol.Position{
-							Line:      uint32(block.NameRange.Start.Line),
-							Character: uint32(block.NameRange.Start.Character),
-						},
+						lspRange(doc.text, block.NameRange).Start,
 					},
 				},
 			})

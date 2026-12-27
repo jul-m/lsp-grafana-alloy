@@ -12,7 +12,7 @@ func AttributeValueAndRange(text string, attr Attribute) (string, Range, bool) {
 		return "", Range{}, false
 	}
 
-	lines := splitLines(text)
+	lines := Lines(text)
 	if valueRange.Start.Line >= len(lines) || valueRange.End.Line >= len(lines) {
 		return "", Range{}, false
 	}
@@ -43,8 +43,8 @@ var lastSplit atomic.Pointer[struct {
 	lines []string
 }]
 
-// splitLines returns the lines of text. The result is shared and must not be modified.
-func splitLines(text string) []string {
+// Lines returns the lines of text. The result is shared and must not be modified.
+func Lines(text string) []string {
 	if last := lastSplit.Load(); last != nil && last.text == text {
 		return last.lines
 	}

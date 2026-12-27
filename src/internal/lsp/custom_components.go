@@ -64,7 +64,7 @@ func customDeclareLocation(c *parser.CustomComponent) protocol.Location {
 	if lr, ok := parser.LabelRangeFromHeader(c.Block, c.Content); ok {
 		r = lr
 	}
-	return protocol.Location{URI: protocol.DocumentUri(fileURI(c.Source)), Range: lspRange(r)}
+	return protocol.Location{URI: protocol.DocumentUri(fileURI(c.Source)), Range: lspRange(c.Content, r)}
 }
 
 func fileURI(filename string) string {

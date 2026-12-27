@@ -40,7 +40,7 @@ local.file_match "pandora_kapp_logs" {
 	for _, diag := range doc.analysis.SemanticDiagnostics {
 		if strings.Contains(strings.ToLower(diag.Message), "type mismatch: expected string") {
 			mismatchRangeFound = true
-			wrapRange, wrapped, ok := nonsensitiveWrapForSecretReference(doc, lspRange(diag.Range))
+			wrapRange, wrapped, ok := nonsensitiveWrapForSecretReference(doc, lspRange(doc.text, diag.Range))
 			if !ok {
 				t.Fatalf("expected nonsensitive wrap for secret reference, got none (diag=%+v)", diag)
 			}

@@ -753,10 +753,10 @@ func duplicateDeclarationDeletionRange(doc *document, diagRange protocol.Range) 
 		return protocol.Range{}, false
 	}
 
-	if attrRange, ok := duplicateAttributeRangeByNameRange(doc.file.Blocks, diagRange); ok {
+	if attrRange, ok := duplicateAttributeRangeByNameRange(doc.file.Blocks, doc.text, diagRange); ok {
 		return fullLineDeletionRange(doc.text, attrRange), true
 	}
-	if blockRange, ok := duplicateBlockRangeByNameRange(doc.file.Blocks, diagRange); ok {
+	if blockRange, ok := duplicateBlockRangeByNameRange(doc.file.Blocks, doc.text, diagRange); ok {
 		return fullLineDeletionRange(doc.text, blockRange), true
 	}
 
@@ -785,17 +785,17 @@ func blockLabelDeletionRange(doc *document, diagRange protocol.Range) (protocol.
 	}
 
 	deleteRange := labelTokenDeletionRange(doc.text, labelRange)
-	return lspRange(deleteRange), true
+	return lspRange(doc.text, deleteRange), true
 }
 
 func blockLabelRangeByDiagnosticRange(blocks []parser.Block, source string, diagRange protocol.Range) (parser.Range, bool) {
 	for _, block := range blocks {
 		if block.Label != "" {
 			if labelRange, ok := parser.LabelRangeFromHeader(block, source); ok {
-				if parserRangeEqualsLSPRange(block.NameRange, diagRange) {
+				if lspRange(source, block.NameRange) == diagRange {
 					return labelRange, true
 				}
-				if parserRangeEqualsLSPRange(labelRange, diagRange) {
+				if lspRange(source, labelRange) == diagRange {
 					return labelRange, true
 				}
 			}
@@ -848,37 +848,30 @@ func labelTokenDeletionRange(text string, labelRange parser.Range) parser.Range 
 	}
 }
 
-func duplicateAttributeRangeByNameRange(blocks []parser.Block, diagRange protocol.Range) (parser.Range, bool) {
+func duplicateAttributeRangeByNameRange(blocks []parser.Block, text string, diagRange protocol.Range) (parser.Range, bool) {
 	for _, block := range blocks {
 		for _, attr := range block.Attributes {
-			if parserRangeEqualsLSPRange(attr.NameRange, diagRange) {
+			if lspRange(text, attr.NameRange) == diagRange {
 				return attr.Range, true
 			}
 		}
-		if childRange, ok := duplicateAttributeRangeByNameRange(block.Children, diagRange); ok {
+		if childRange, ok := duplicateAttributeRangeByNameRange(block.Children, text, diagRange); ok {
 			return childRange, true
 		}
 	}
 	return parser.Range{}, false
 }
 
-func duplicateBlockRangeByNameRange(blocks []parser.Block, diagRange protocol.Range) (parser.Range, bool) {
+func duplicateBlockRangeByNameRange(blocks []parser.Block, text string, diagRange protocol.Range) (parser.Range, bool) {
 	for _, block := range blocks {
-		if parserRangeEqualsLSPRange(block.NameRange, diagRange) {
+		if lspRange(text, block.NameRange) == diagRange {
 			return block.Range, true
 		}
-		if childRange, ok := duplicateBlockRangeByNameRange(block.Children, diagRange); ok {
+		if childRange, ok := duplicateBlockRangeByNameRange(block.Children, text, diagRange); ok {
 			return childRange, true
 		}
 	}
 	return parser.Range{}, false
-}
-
-func parserRangeEqualsLSPRange(r parser.Range, l protocol.Range) bool {
-	return r.Start.Line == int(l.Start.Line) &&
-		r.Start.Character == int(l.Start.Character) &&
-		r.End.Line == int(l.End.Line) &&
-		r.End.Character == int(l.End.Character)
 }
 
 func fullLineDeletionRange(text string, r parser.Range) protocol.Range {

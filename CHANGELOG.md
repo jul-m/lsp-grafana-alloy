@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Errors, symbols and quick fixes point to the right place on lines that contain accented characters or emoji.
+- Reference counts no longer include references quoted in strings or comments, and are computed at once instead of
+  taking seconds on large files.
+- With Windows line endings, errors at the end of a line and their quick fixes no longer land after the line break.
+
 ## [0.6.1] - 2026-12-27
 
 ### Changed
