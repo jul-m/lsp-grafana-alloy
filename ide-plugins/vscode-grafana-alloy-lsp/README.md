@@ -9,14 +9,14 @@ project, not affiliated with or endorsed by Grafana Labs.
 - **Diagnostics:** syntax, structure, duplicates, required arguments, types, enums and references.
 - **Completion and hover:** components, blocks, arguments, exports, standard library functions and constants, with
   links to the Alloy documentation.
-- **Modules:** custom components from `declare` and `import.file`, checked and navigable across files.
+- **Modules:** custom components from `declare`, `import.file` and `import.string` raw strings, checked and navigable.
 - **Navigation:** go to definition, find references, code lenses and document symbols.
 - **Quick fixes** for common errors, such as missing arguments, unquoted strings and duplicates.
 - **Formatting** with the official Alloy syntax printer. The `alloy` binary is not needed.
 - **Syntax highlighting.**
 
-Modules imported with `import.git`, `import.http` or `import.string` are not loaded: their components are accepted
-without checks.
+Modules imported with `import.git` or `import.http`, or from a computed string, are not loaded: their components are
+accepted without checks.
 
 ## Installation
 

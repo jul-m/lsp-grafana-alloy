@@ -39,7 +39,7 @@ These root artifacts are build products, not source files.
 	- `analysis.go`: staged analysis pipeline.
 	- `schema.go` and `schema_generated.go`: semantic schema abstraction over generated registry data.
 	- `registry_catalog.go`: generated/manual catalog adaptation and lookup helpers.
-	- `modules.go`: `declare` and `import.*` scopes (`ModuleContext`). The file is the root scope, each `declare` body a child scope inheriting from its parent; use `SchemaAt` / `ModuleContext.At` to resolve names at a position. Only `import.file` is loaded; other or unresolved imports are accepted without checks.
+	- `modules.go`: `declare` and `import.*` scopes (`ModuleContext`). The file is the root scope, each `declare` body a child scope inheriting from its parent; use `SchemaAt` / `ModuleContext.At` to resolve names at a position. Only `import.file` and `import.string` raw strings are loaded; other or unresolved imports are accepted without checks.
 	- `semantic_common.go`: canonical scope/path helpers (`ScopeForPath`, `PathKey`) and semantic tree traversal.
 	- `semantic_structure_stage.go`: structure validation, duplicates, required attrs/blocks.
 	- `semantic_type_stage.go`: type checking, enum validation, function argument checking.

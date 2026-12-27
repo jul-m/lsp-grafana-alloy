@@ -8,6 +8,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Modules written in an `import.string` raw string are checked, completed and navigable like `import.file` modules.
+
+### Security
+
+- Update `golang.org/x/crypto` and `golang.org/x/net`, used by the native server.
+
+### Fixed
+
+- Errors, symbols and quick fixes point to the right place on lines that contain accented characters or emoji.
+- Reference counts no longer include references quoted in strings or comments, and are computed at once instead of
+  taking seconds on large files.
+- With Windows line endings, errors at the end of a line and their quick fixes no longer land after the line break.
+
 ## [0.6.1] - 2026-12-27
 
 ### Changed
@@ -20,10 +35,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   to the mistake.
 - Errors underline the whole argument name.
 - Exports and module arguments are suggested while a value is still missing.
-- Errors, symbols and quick fixes point to the right place on lines that contain accented characters or emoji.
-- Reference counts no longer include references quoted in strings or comments, and are computed at once instead of
-  taking seconds on large files.
-- With Windows line endings, errors at the end of a line and their quick fixes no longer land after the line break.
 
 ## [0.6.0] - 2026-12-27
 
