@@ -12,22 +12,16 @@ import (
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "--version" {
-		fmt.Println("lsp-grafana-alloy 0.1.0")
+		fmt.Println("lsp-grafana-alloy " + lsp.Version)
 		return
 	}
 
+	// stdio is the only transport; the --stdio flag many clients pass is accepted and ignored.
 	handler := lsp.NewHandler()
 	server := glspServer.NewServer(handler.GlspHandler(), "lsp-grafana-alloy", false)
 	handler.AttachServer(server)
 
-	var err error
-	if len(os.Args) > 1 && os.Args[1] == "--stdio" {
-		err = server.RunStdio()
-	} else {
-		err = server.RunStdio()
-	}
-
-	if err != nil {
+	if err := server.RunStdio(); err != nil {
 		fmt.Fprintf(os.Stderr, "lsp-grafana-alloy error: %v\n", err)
 		os.Exit(1)
 	}

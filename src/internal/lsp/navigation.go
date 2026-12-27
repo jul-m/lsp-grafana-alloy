@@ -26,6 +26,12 @@ func (h *Handler) hover(_ *glsp.Context, params *protocol.HoverParams) (*protoco
 		return nil, nil
 	}
 
+	if comp, ok := doc.modulesAt(line, char).Lookup(word); ok {
+		return &protocol.Hover{
+			Contents: protocol.MarkupContent{Kind: protocol.MarkupKindMarkdown, Value: buildCustomComponentHover(comp)},
+		}, nil
+	}
+
 	// Check if word matches a known top-level block.
 	if meta, ok := parser.TopLevelBlockMetaByName(word); ok {
 		info := meta.Meta
@@ -67,7 +73,7 @@ func (h *Handler) hover(_ *glsp.Context, params *protocol.HoverParams) (*protoco
 	}
 	if len(contextPath) > 0 {
 		componentName, scopeKey := scopeForContext(contextPath)
-		if info, ok := hoverAttrInfo(componentName, scopeKey, word); ok {
+		if info, ok := hoverAttrInfo(doc.schemaAt(line, char), componentName, scopeKey, word); ok {
 			meta, _ := parser.ComponentMetaByName(componentName)
 			docURL := info.DocURL
 			if docURL == "" {
@@ -155,6 +161,9 @@ func (h *Handler) definition(_ *glsp.Context, params *protocol.DefinitionParams)
 	// Try longest match first
 	for l := len(parts); l > 0; l-- {
 		candidate := strings.Join(parts[:l], ".")
+		if comp, ok := doc.modulesAt(line, char).Lookup(candidate); ok {
+			return customDeclareLocation(comp), nil
+		}
 		for _, b := range flatBlocks {
 			qualified := b.Name
 			if strings.TrimSpace(b.Label) != "" {
@@ -573,8 +582,8 @@ func functionParamDisplayName(p types.BuiltinFunctionParam, index int) string {
 	return name
 }
 
-func hoverAttrInfo(componentName, scopeKey, word string) (types.AttrInfo, bool) {
-	if attrs := parser.ResolvedAttrsForScope(componentName, scopeKey); attrs != nil {
+func hoverAttrInfo(schema parser.SemanticSchema, componentName, scopeKey, word string) (types.AttrInfo, bool) {
+	if attrs := schema.ResolvedAttrsForScope(componentName, scopeKey); attrs != nil {
 		if info, ok := attrs[word]; ok {
 			return info, true
 		}
@@ -585,7 +594,7 @@ func hoverAttrInfo(componentName, scopeKey, word string) (types.AttrInfo, bool) 
 		parts := strings.Split(scopeKey, "/")
 		for i := len(parts) - 1; i >= 0; i-- {
 			candidateScope := strings.Join(parts[:i], "/")
-			if attrs := parser.ResolvedAttrsForScope(componentName, candidateScope); attrs != nil {
+			if attrs := schema.ResolvedAttrsForScope(componentName, candidateScope); attrs != nil {
 				if info, ok := attrs[word]; ok {
 					return info, true
 				}

@@ -10,6 +10,7 @@ import (
 func (h *Handler) didOpen(ctx *glsp.Context, params *protocol.DidOpenTextDocumentParams) error {
 	doc := h.store.set(string(params.TextDocument.URI), params.TextDocument.Text, params.TextDocument.Version)
 	h.publishDiagnostics(ctx, doc)
+	h.refreshDependents(ctx, doc.uri)
 	return nil
 }
 
@@ -62,7 +63,15 @@ func (h *Handler) didChange(ctx *glsp.Context, params *protocol.DidChangeTextDoc
 	}
 	doc := h.store.set(uri, text, params.TextDocument.Version)
 	h.publishDiagnostics(ctx, doc)
+	h.refreshDependents(ctx, uri)
 	return nil
+}
+
+// refreshDependents re-analyzes open documents that import the module at uri.
+func (h *Handler) refreshDependents(ctx *glsp.Context, uri string) {
+	for _, dep := range h.store.dependents(uri) {
+		h.publishDiagnostics(ctx, h.store.set(dep.uri, dep.text, dep.version))
+	}
 }
 
 func applyContentChange(text string, change protocol.TextDocumentContentChangeEvent) (string, error) {
@@ -96,8 +105,18 @@ func (h *Handler) notifyDidChangeFailure(ctx *glsp.Context, uri, message string)
 	h.notifyErrorWithDiagnostic(ctx, uri, message)
 }
 
-func (h *Handler) didClose(_ *glsp.Context, params *protocol.DidCloseTextDocumentParams) error {
-	h.store.delete(string(params.TextDocument.URI))
+func (h *Handler) didClose(ctx *glsp.Context, params *protocol.DidCloseTextDocumentParams) error {
+	uri := string(params.TextDocument.URI)
+	h.store.delete(uri)
+	h.refreshDependents(ctx, uri)
+	return nil
+}
+
+// didChangeWatchedFiles refreshes importers of modules modified outside the editor.
+func (h *Handler) didChangeWatchedFiles(ctx *glsp.Context, params *protocol.DidChangeWatchedFilesParams) error {
+	for _, change := range params.Changes {
+		h.refreshDependents(ctx, string(change.URI))
+	}
 	return nil
 }
 

@@ -1,0 +1,35 @@
+// Reusable module: tails tool transcripts and forwards them to the receivers given in forward_to.
+declare "monitoring_tools" {
+	argument "forward_to" {
+		optional = false
+	}
+
+	argument "path_glob" {
+		optional = true
+		default  = "/var/log/tools/*.log"
+	}
+
+	local.file_match "tail" {
+		path_targets = [{"__path__" = argument.path_glob.value}]
+		sync_period  = "1m"
+	}
+
+	loki.source.file "tail" {
+		targets    = local.file_match.tail.targets
+		forward_to = [loki.process.tail.receiver]
+	}
+
+	loki.process "tail" {
+		stage.static_labels {
+			values = {
+				domain = "Monitoring-Tools",
+			}
+		}
+
+		forward_to = argument.forward_to.value
+	}
+
+	export "receiver" {
+		value = loki.process.tail.receiver
+	}
+}

@@ -82,6 +82,7 @@ func BuildReferenceEdgeMap(file *File, text string, schema SemanticSchema) map[B
 }
 
 func collectReferenceEdgesFromBlock(block Block, owner BlockReferenceNode, roots []Block, text string, schema SemanticSchema, edges map[BlockReferenceNode]map[BlockReferenceNode]bool) {
+	scoped := SchemaAt(schema, block.NameRange.Start)
 	for _, attr := range block.Attributes {
 		rhs, _, ok := AttributeValueAndRange(text, attr)
 		if !ok {
@@ -92,7 +93,7 @@ func collectReferenceEdgesFromBlock(block Block, owner BlockReferenceNode, roots
 			if !ok {
 				continue
 			}
-			if !RefExists(roots, ref, schema) {
+			if !RefExists(roots, ref, scoped) {
 				continue
 			}
 			addReferenceEdge(edges, owner, target)

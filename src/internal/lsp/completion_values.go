@@ -766,7 +766,7 @@ func (h *Handler) valueCompletions(contextPath []string, attrName, word, beforeC
 		existingMapKeys = mapKeysInCurrentOpenMap(valuePrefix, mapSuffix)
 	}
 
-	attrs := parser.ResolvedAttrsForScope(componentName, scopeKey)
+	attrs := doc.schemaAt(cursorLine, cursorChar).ResolvedAttrsForScope(componentName, scopeKey)
 	attr := types.AttrInfo{}
 	hasAttr := false
 	requiresRef := false

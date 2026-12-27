@@ -16,6 +16,7 @@ func typeResolutionDiagnostics(file *File, text string, schema SemanticSchema) [
 	contexts := attributeContexts(file, schema)
 	out := make([]Diagnostic, 0, len(contexts))
 	for _, ctx := range contexts {
+		schema := SchemaAt(schema, ctx.attr.NameRange.Start)
 		rhs, rhsRange, ok := AttributeValueAndRange(text, ctx.attr)
 		if !ok || strings.TrimSpace(rhs) == "" {
 			continue
@@ -860,6 +861,10 @@ func validateFunctionArguments(call functionCall, fn types.BuiltinFunction, bloc
 			break
 		}
 		expected := NormalizeTypeName(param.TypeName)
+		if param.Variadic && strings.HasPrefix(expected, "list(") && strings.HasSuffix(expected, ")") {
+			// `name... list(T)` documents the element type of a variadic parameter.
+			expected = NormalizeTypeName(expected[len("list(") : len(expected)-1])
+		}
 		if expected == "" || expected == "any" {
 			continue
 		}

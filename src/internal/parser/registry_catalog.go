@@ -23,7 +23,7 @@ var generatedConfigurationBlockAttrs = registry.ConfigurationBlockAttrs
 var generatedConfigurationBlockSingletons = copyBoolMap(registry.ConfigurationBlockSingletons)
 var builtinFunctions = registry.BuiltinFunctions
 var builtinFunctionByName = buildBuiltinFunctionMap(builtinFunctions)
-var generatedBuiltinConstants = registry.BuiltinConstants
+var generatedBuiltinConstants = append(append([]types.BuiltinConstant{}, registry.BuiltinConstants...), registry.CustomBuiltinConstants...)
 var builtinConstantByName = buildBuiltinConstantMap(generatedBuiltinConstants)
 var manualComponentAttrs = registry.CustomComponentAttrs
 var manualMapArgumentKeys = registry.CustomMapArgumentKeys
@@ -188,7 +188,18 @@ func RawAttrsForScope(componentName, scopeKey string) map[string]types.AttrInfo 
 	manual := firstScopeAttrs(componentName, scopeKey, []map[string]map[string]map[string]types.AttrInfo{
 		manualComponentAttrs,
 	})
-	return mergeAttrMaps(generated, manual)
+	merged := mergeAttrMaps(generated, manual)
+	for _, name := range registry.CustomRemovedAttrs[componentName][leafScope(scopeKey)] {
+		delete(merged, name)
+	}
+	return merged
+}
+
+func leafScope(scopeKey string) string {
+	if idx := strings.LastIndex(scopeKey, "/"); idx >= 0 {
+		return scopeKey[idx+1:]
+	}
+	return scopeKey
 }
 
 // ResolvedAttrsForScope is the canonical scope-resolution entrypoint used by parser and LSP layers.
