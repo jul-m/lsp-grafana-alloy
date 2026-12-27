@@ -558,7 +558,7 @@ func exactValueRangeInRange(text string, container Range, value string) (Range, 
 		return Range{}, false
 	}
 
-	lines := strings.Split(text, "\n")
+	lines := splitLines(text)
 	segment := ExtractTextForRange(lines, container)
 	if segment == "" {
 		return Range{}, false
@@ -575,7 +575,7 @@ func exactValueRangeInRange(text string, container Range, value string) (Range, 
 }
 
 func rawTextForRange(text string, r Range) string {
-	lines := strings.Split(text, "\n")
+	lines := splitLines(text)
 	if r.Start.Line < 0 || r.End.Line < 0 || r.Start.Line >= len(lines) || r.End.Line >= len(lines) {
 		return ""
 	}

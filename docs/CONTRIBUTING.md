@@ -46,6 +46,9 @@ Everything is automated, so never edit the version, date the changelog or push a
 - **On merge,** `release.yml` runs the same script on `main`, then publishes the tag and the release. It then merges
   `main` into the other open `feat/*` and `fix/*` branches.
 
+`new-alloy-version.yml` looks for a new Alloy release every day. It updates the project with `scripts/update-alloy.sh`, runs
+the backend tests and opens a pull request, as a draft when they fail.
+
 If a release fails, run the **Release** workflow manually: it publishes the version found on `main`. Other branches,
 such as Dependabot's, are tested but do not publish anything.
 

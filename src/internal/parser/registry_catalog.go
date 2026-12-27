@@ -3,6 +3,7 @@ package parser
 import (
 	"sort"
 	"strings"
+	"sync"
 
 	types "github.com/jul-m/lsp-grafana-alloy/src/internal/types"
 	registry "github.com/jul-m/lsp-grafana-alloy/src/registry"
@@ -164,8 +165,8 @@ func ExportedAttrsForComponent(componentName string) map[string]types.AttrInfo {
 	return attrs
 }
 
-// RawAttrsForScope resolves attributes from generated + manual catalogs without scope wildcards.
-func RawAttrsForScope(componentName, scopeKey string) map[string]types.AttrInfo {
+// resolveAttrs merges the generated and manual catalogs for one scope.
+func resolveAttrs(componentName, scopeKey string) map[string]types.AttrInfo {
 	var generated map[string]types.AttrInfo
 	if meta, ok := TopLevelBlockMetaByName(componentName); ok {
 		switch meta.Kind {
@@ -191,9 +192,21 @@ func RawAttrsForScope(componentName, scopeKey string) map[string]types.AttrInfo 
 	return mergeAttrMaps(generated, manual)
 }
 
+var resolvedAttrs sync.Map
+
 // ResolvedAttrsForScope is the canonical scope-resolution entrypoint used by parser and LSP layers.
+// The result is shared and must not be modified.
 func ResolvedAttrsForScope(componentName, scopeKey string) map[string]types.AttrInfo {
-	return RawAttrsForScope(componentName, scopeKey)
+	type key struct{ component, scope string }
+	k := key{componentName, scopeKey}
+	if attrs, ok := resolvedAttrs.Load(k); ok {
+		return attrs.(map[string]types.AttrInfo)
+	}
+	attrs := resolveAttrs(componentName, scopeKey)
+	if attrs != nil { // unknown scopes come from the document: caching them would never end
+		resolvedAttrs.Store(k, attrs)
+	}
+	return attrs
 }
 
 // IsAllowedNestedBlock reports whether blockType is valid under parentScope.
