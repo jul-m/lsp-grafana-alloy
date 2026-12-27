@@ -228,7 +228,7 @@ func (h *Handler) replacementActions(doc *document, diag protocol.Diagnostic, wo
 	if len(candidates) == 0 {
 		return nil
 	}
-	closest := nearestWords(word, candidates, limit)
+	closest := similarWords(word, candidates, limit)
 	if len(closest) == 0 {
 		return nil
 	}
@@ -241,6 +241,19 @@ func (h *Handler) replacementActions(doc *document, diag protocol.Diagnostic, wo
 		h.appendQuickFix(&actions, doc, diag, diag.Range, candidate, title)
 	}
 	return actions
+}
+
+// similarWords keeps the candidates close enough to word for it to be a typo.
+func similarWords(word string, candidates []string, limit int) []string {
+	lastSegment := word[strings.LastIndex(word, ".")+1:]
+	maxDistance := max(2, len(lastSegment)/3)
+	nearest := nearestWords(word, candidates, limit)
+	for i, candidate := range nearest {
+		if levenshtein(word, candidate) > maxDistance {
+			return nearest[:i]
+		}
+	}
+	return nearest
 }
 
 func nearestWords(word string, candidates []string, limit int) []string {
@@ -309,7 +322,7 @@ func expectedReferenceTypeForDiagnostic(doc *document, diag protocol.Diagnostic)
 	}
 
 	componentName, scopeKey := scopeForContext(contextPath)
-	attrs := parser.ResolvedAttrsForScope(componentName, scopeKey)
+	attrs := doc.schemaAt(line, char).ResolvedAttrsForScope(componentName, scopeKey)
 	if attrs == nil {
 		return "", false
 	}
@@ -963,7 +976,8 @@ func missingRequiredAttributeInsertion(doc *document, diagRange protocol.Range, 
 
 	indent := blockEntryIndent(lines, block, closeLine)
 	defaultValue := "\"\""
-	if attrs := parser.ResolvedAttrsForScope(componentName, scopeKey); attrs != nil {
+	start := block.NameRange.Start
+	if attrs := doc.schemaAt(start.Line, start.Character).ResolvedAttrsForScope(componentName, scopeKey); attrs != nil {
 		if info, ok := attrs[attrName]; ok {
 			defaultValue = defaultValueForType(info.TypeName, info.DefaultVal)
 		}

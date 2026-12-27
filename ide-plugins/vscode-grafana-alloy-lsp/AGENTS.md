@@ -28,7 +28,7 @@ It does not own Alloy semantic rules.
 ## Runtime Entrypoints
 - `src/node/extension.ts`: desktop/node entrypoint; starts a language client over stdio.
 - `src/node/wasm-lsp-server.ts`: Node bridge process that loads `dist/web/wasm/lsp-parser.wasm`, wires `wasm_exec.js`, and forwards JSON-RPC between VS Code and the Go WASM exports.
-- `src/web/extension.ts`: web entrypoint; runs the WASM server in a Web Worker (`src/web/wasm-lsp-worker.ts`). Experimental, no automated tests.
+- `src/web/extension.ts`: web entrypoint; runs the WASM server in a Web Worker (`src/web/wasm-lsp-worker.ts`). Experimental: `src/test/suite/webWorker.test.ts` runs the worker outside a browser.
 - `src/common/client.ts`: shared client options, document selector, markdown trust settings, and the internal `alloy.showReferences` command used by code lenses.
 
 ## Product And Build Map
@@ -38,7 +38,7 @@ It does not own Alloy semantic rules.
 - `language-configuration.json`: editor behavior rules.
 - `scripts/update-wasm-source.js`: rebuilds/syncs WASM assets from the backend repo into local `wasm/`.
 - `scripts/copy-wasm-assets.js`: copies canonical local `wasm/` artifacts into generated `dist/web/wasm/`.
-- `webpack.config.js`: bundles the web extension for `webworker` target.
+- `webpack.config.js`: bundles the desktop and web extensions, so that the VSIX has no `node_modules`.
 - `verify-build.js`: smoke-check for compiled outputs and embedded WASM assets.
 - `docs/IMPLEMENTATION.md` and `README.md`: architecture and user documentation; source files and scripts are authoritative when docs drift.
 
@@ -61,7 +61,7 @@ Standard backend-to-extension workflow:
 ## Build And Validation Commands
 - `npm run compile`: TypeScript compile, WASM update, then copy local WASM into `dist/web/wasm`.
 - `npm run watch`: TypeScript watch mode only.
-- `npm run build`: clean, compile, then webpack bundle for web.
+- `npm run build`: clean, compile, then bundle for desktop and web.
 - `npm test`: compile first, then run VS Code extension tests.
 - `npm run verify`: smoke-check compiled outputs and artifact placement.
 - `npm run update:wasm -- ../..`: refresh local canonical WASM assets from the backend repo.
@@ -87,7 +87,7 @@ Test heuristics:
 
 ## Runtime-Specific Notes
 - Desktop/node is the primary working runtime path today.
-- Web mode has no automated tests and no file system access (imported modules resolve only when open); do not assume parity with desktop.
+- Web mode has no test in a browser and no file system access (imported modules resolve only when open); do not assume parity with desktop.
 - `src/node/extension.ts` passes `ALLOY_WASM_DIR` and `ALLOY_LSP_DEBUG` to the bridge process.
 - `src/node/wasm-lsp-server.ts` supports bridge logging via `ALLOY_LSP_LOG_FILE` and debug payload logging via `ALLOY_LSP_DEBUG`.
 - Shared markdown options in `src/common/client.ts` enable HTML support but keep hovers untrusted: they include text from user modules, which must not carry `command:` links.

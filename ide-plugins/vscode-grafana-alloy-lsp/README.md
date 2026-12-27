@@ -48,7 +48,7 @@ npm run package    # builds the language server and the extension, then writes t
 | Command | Purpose |
 |---|---|
 | `npm run compile` | Compile TypeScript and refresh the WebAssembly server from the repository root |
-| `npm run build` | Clean build, including the web bundle |
+| `npm run build` | Clean build with the bundles that are packaged |
 | `npm run verify` | Check that the build output is complete |
 | `npm test` | Compile, then run the tests in a downloaded VS Code |
 

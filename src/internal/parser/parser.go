@@ -123,7 +123,7 @@ func extractBody(body ast.Body) ([]Block, []Attribute) {
 
 		case *ast.AttributeStmt:
 			nameStart := tokenPos(ast.StartPos(typed.Name).Position())
-			nameEnd := tokenPos(ast.EndPos(typed.Name).Position())
+			nameEnd := Position{Line: nameStart.Line, Character: nameStart.Character + len(typed.Name.Name)}
 			attrs = append(attrs, Attribute{
 				Name:      typed.Name.Name,
 				NameRange: Range{Start: nameStart, End: nameEnd},

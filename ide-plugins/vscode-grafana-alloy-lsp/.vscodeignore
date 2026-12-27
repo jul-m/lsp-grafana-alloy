@@ -6,6 +6,8 @@ artifacts/**
 docs/**
 wasm/**
 dist/test/**
+dist/common/**
+node_modules/**
 dist/**/*.map
 dist/**/*.d.ts
 .gitignore

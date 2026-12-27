@@ -38,7 +38,7 @@ func TestAlloyConfigurationsHaveNoFalseErrors(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			got := diagnosticsFor(t, "file://"+filepath.ToSlash(abs), string(content))
+			got := diagnosticsFor(t, pathURI(abs), string(content))
 			for _, message := range strings.Split(got, " | ") {
 				if message != "[]" && !isExpectedCorpusError(filepath.ToSlash(path), message) {
 					t.Errorf("%s:%s", filepath.ToSlash(path), message)
