@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/jul-m/lsp-grafana-alloy/src/internal/parser"
 	protocol "github.com/tliron/glsp/protocol_3_16"
@@ -208,9 +210,25 @@ func lineAt(text string, line int) string {
 }
 
 // lspRange converts a parser.Range to an LSP Range.
-func lspRange(r parser.Range) protocol.Range {
-	return protocol.Range{
-		Start: protocol.Position{Line: uint32(r.Start.Line), Character: uint32(r.Start.Character)},
-		End:   protocol.Position{Line: uint32(r.End.Line), Character: uint32(r.End.Character)},
+func lspRange(text string, r parser.Range) protocol.Range {
+	return protocol.Range{Start: lspPosition(text, r.Start), End: lspPosition(text, r.End)}
+}
+
+// lspPosition converts a parser position, which counts bytes, to the UTF-16 code units of the protocol.
+func lspPosition(text string, p parser.Position) protocol.Position {
+	character := p.Character
+	if lines := parser.Lines(text); p.Line >= 0 && p.Line < len(lines) {
+		line := lines[p.Line]
+		if content, crlf := strings.CutSuffix(line, "\r"); crlf && p.Character > len(content) {
+			character-- // the carriage return belongs to the line break
+		}
+		for i, r := range line {
+			if i >= p.Character {
+				break
+			}
+			// A rune takes 1 to 4 bytes, and 2 code units when it takes 4 bytes.
+			character -= utf8.RuneLen(r) - utf16.RuneLen(r)
+		}
 	}
+	return protocol.Position{Line: uint32(p.Line), Character: uint32(max(character, 0))}
 }

@@ -18,9 +18,9 @@ clients only translate protocol messages.
 - Diagnostics: syntax, structure, duplicate declarations, required attributes and blocks, types, enums,
   function arguments, and references.
 - Completion, hover, go-to and find references, document symbols, code lenses, and code actions.
-- Custom components: `declare` blocks and `import.file` modules are resolved across files. Modules imported with
-  `import.git`, `import.http` or `import.string` are not loaded, and their components are accepted without
-  checks.
+- Custom components: `declare` blocks and `import.file` modules are resolved across files, as well as modules written
+  in an `import.string` raw string. Modules imported with `import.git` or `import.http`, or from a computed string,
+  are not loaded, and their components are accepted without checks.
 - Formatting through the Alloy syntax parser and printer.
 - Component metadata generated from the Alloy v1.23.0 sources and documentation, and checked against the
   configurations shipped with Alloy.

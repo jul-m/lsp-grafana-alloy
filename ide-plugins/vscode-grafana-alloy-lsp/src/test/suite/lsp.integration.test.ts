@@ -291,6 +291,22 @@ suite('WASM LSP Bridge Integration', () => {
 		}
 	});
 
+	test('modules written in import.string should be checked', async () => {
+		const uri = 'file:///import-string.alloy';
+		const text = 'import.string "math" {\n\tcontent = `declare "add" {\n\t\targument "a" {}\n\t}`\n}\n\nmath.add "x" {}\n';
+		await connection.sendNotification('textDocument/didOpen', {
+			textDocument: { uri, languageId: 'alloy', version: 1, text },
+		});
+		const deadline = Date.now() + 10000;
+		let published: any;
+		while (!published && Date.now() < deadline) {
+			published = diagnosticsNotifications.find((n) => n.uri === uri);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		}
+		const messages = published?.diagnostics.map((d: any) => d.message) ?? [];
+		assert.ok(messages.some((m: string) => m.includes("missing required attribute 'a'")), `unexpected diagnostics: ${messages}`);
+	});
+
 	test('imported module should be read from disk when it is not open in the editor', async () => {
 		const modulesDir = path.join(examplesDir, 'modules');
 		const mainPath = path.join(modulesDir, 'main.alloy');

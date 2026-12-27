@@ -12,7 +12,7 @@ func (h *Handler) documentSymbols(_ *glsp.Context, params *protocol.DocumentSymb
 		return []protocol.DocumentSymbol{}, nil
 	}
 
-	symbols := symbolsFromParserFile(doc.file)
+	symbols := symbolsFromParserFile(doc.text, doc.file)
 	if recovered, ok := symbolsFromVirtualTopLevelRecovery(doc); ok {
 		symbols = recovered
 	}
@@ -46,7 +46,7 @@ func symbolsFromVirtualTopLevelRecovery(doc *document) ([]protocol.DocumentSymbo
 			continue
 		}
 
-		symbols := symbolsFromParserFile(analysis.File)
+		symbols := symbolsFromParserFile(virtualText, analysis.File)
 		count := totalSymbolCount(symbols)
 		if count > bestCount {
 			bestCount = count
@@ -70,37 +70,37 @@ func totalSymbolCount(symbols []protocol.DocumentSymbol) int {
 	return count
 }
 
-func symbolsFromParserFile(file *parser.File) []protocol.DocumentSymbol {
+func symbolsFromParserFile(text string, file *parser.File) []protocol.DocumentSymbol {
 	if file == nil {
 		return []protocol.DocumentSymbol{}
 	}
 
 	symbols := make([]protocol.DocumentSymbol, 0, len(file.Blocks))
 	for _, block := range file.Blocks {
-		symbols = append(symbols, symbolForParserBlock(block))
+		symbols = append(symbols, symbolForParserBlock(text, block))
 	}
 	return symbols
 }
 
-func symbolForParserBlock(block parser.Block) protocol.DocumentSymbol {
+func symbolForParserBlock(text string, block parser.Block) protocol.DocumentSymbol {
 	children := make([]protocol.DocumentSymbol, 0, len(block.Attributes)+len(block.Children))
 	for _, attr := range block.Attributes {
 		children = append(children, protocol.DocumentSymbol{
 			Name:           attr.Name,
 			Kind:           symbolKindForAttribute(isExportedAttrForComponent(block.Name, attr.Name)),
-			Range:          lspRange(attr.Range),
-			SelectionRange: lspRange(attr.NameRange),
+			Range:          lspRange(text, attr.Range),
+			SelectionRange: lspRange(text, attr.NameRange),
 		})
 	}
 	for _, child := range block.Children {
-		children = append(children, symbolForParserBlock(child))
+		children = append(children, symbolForParserBlock(text, child))
 	}
 
 	return protocol.DocumentSymbol{
 		Name:           parserBlockDisplayName(block),
 		Kind:           symbolKindForParserBlock(block),
-		Range:          lspRange(block.Range),
-		SelectionRange: lspRange(block.NameRange),
+		Range:          lspRange(text, block.Range),
+		SelectionRange: lspRange(text, block.NameRange),
 		Children:       children,
 	}
 }

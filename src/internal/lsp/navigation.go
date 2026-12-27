@@ -172,7 +172,7 @@ func (h *Handler) definition(_ *glsp.Context, params *protocol.DefinitionParams)
 			if qualified == candidate || b.Name == candidate || b.Label == candidate {
 				return protocol.Location{
 					URI:   protocol.DocumentUri(doc.uri),
-					Range: lspRange(b.NameRange),
+					Range: lspRange(doc.text, b.NameRange),
 				}, nil
 			}
 		}
@@ -221,7 +221,7 @@ func (h *Handler) references(_ *glsp.Context, params *protocol.ReferenceParams) 
 			if params.Context.IncludeDeclaration {
 				locs = append(locs, protocol.Location{
 					URI:   protocol.DocumentUri(doc.uri),
-					Range: lspRange(block.NameRange),
+					Range: lspRange(doc.text, block.NameRange),
 				})
 			}
 			return dedupeLocations(locs), nil
@@ -248,33 +248,28 @@ func referenceUsageLocations(doc *document, match func(ref string) bool) []proto
 		}
 		locs = append(locs, protocol.Location{
 			URI:   protocol.DocumentUri(doc.uri),
-			Range: lspRange(occ.refRange),
+			Range: lspRange(doc.text, occ.refRange),
 		})
 	}
 	return locs
 }
 
+// scanReferenceOccurrences lists the references of a text in order, without those in strings and comments.
 func scanReferenceOccurrences(text string) []referenceOccurrence {
+	code := parser.BlankStringsAndComments(text, true)
 	out := make([]referenceOccurrence, 0, 32)
-	for _, idx := range refPattern.FindAllStringIndex(text, -1) {
-		start := idx[0]
-		end := idx[1]
-		if start >= end || start < 0 || end > len(text) {
-			continue
-		}
-		startPos, ok := positionForIndex(text, start)
-		if !ok {
-			continue
-		}
-		endPos, ok := positionForIndex(text, end)
-		if !ok {
-			continue
+	line, lineStart := 0, 0
+	for _, match := range refPattern.FindAllStringIndex(code, -1) {
+		start, end := match[0], match[1]
+		for next := strings.IndexByte(code[lineStart:start], '\n'); next >= 0; next = strings.IndexByte(code[lineStart:start], '\n') {
+			line++
+			lineStart += next + 1
 		}
 		out = append(out, referenceOccurrence{
 			ref: text[start:end],
 			refRange: parser.Range{
-				Start: parser.Position{Line: int(startPos.Line), Character: int(startPos.Character)},
-				End:   parser.Position{Line: int(endPos.Line), Character: int(endPos.Character)},
+				Start: parser.Position{Line: line, Character: start - lineStart},
+				End:   parser.Position{Line: line, Character: end - lineStart},
 			},
 		})
 	}
@@ -312,7 +307,7 @@ func referenceDeclarationLocation(doc *document, ref string) (protocol.Location,
 		if block.Name == component && block.Label == label {
 			return protocol.Location{
 				URI:   protocol.DocumentUri(doc.uri),
-				Range: lspRange(block.NameRange),
+				Range: lspRange(doc.text, block.NameRange),
 			}, true
 		}
 	}

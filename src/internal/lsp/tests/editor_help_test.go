@@ -69,3 +69,56 @@ func TestCompletionOffersModuleArguments(t *testing.T) {
 		})
 	}
 }
+
+func TestPositionsAfterAccentedCharacters(t *testing.T) {
+	// LSP positions count UTF-16 code units: "é" is one unit and two bytes, "😀" two units and four bytes.
+	src := "/* é😀 */ prometheus.scrap \"s\" {\n}\n/* é */ local.file \"f\" {\n\tfilename = \"x\"\n}\nlocal.file \"g\" { filename = /* é */ local.file.f.content }\n"
+	ep := newEndpoint(t)
+	didOpenDoc(t, ep, "file:///accents.alloy", src, 1)
+	for _, d := range diagnosticsForURIFromNotifications(t, drainNotifications(ep), "file:///accents.alloy") {
+		if !strings.Contains(fmt.Sprint(d["message"]), "prometheus.scrap") {
+			continue
+		}
+		position := d["range"].(map[string]any)
+		start := position["start"].(map[string]any)["character"].(float64)
+		end := position["end"].(map[string]any)["character"].(float64)
+		if start != 10 || end != 26 {
+			t.Fatalf("expected columns 10-26, got %v-%v", start, end)
+		}
+		if got := quickFixes(t, ep, "file:///accents.alloy", src, "prometheus.scrap"); !strings.Contains(got, "'prometheus.scrape'") {
+			t.Fatalf("expected a quick fix, got: %s", got)
+		}
+	}
+	line, col := 5, len("local.file \"g\" { filename = /* e */ local")
+	resp, err := ep.HandleMessage(fmt.Sprintf(`{"jsonrpc":"2.0","id":9,"method":"textDocument/definition","params":{"textDocument":{"uri":"file:///accents.alloy"},"position":{"line":%d,"character":%d}}}`, line, col))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(resp, `"start":{"line":2,"character":8}`) {
+		t.Fatalf("expected the definition at 2:8, got: %s", resp)
+	}
+}
+
+func TestReferenceCountIgnoresStringsAndComments(t *testing.T) {
+	src := "local.file \"f\" {\n\tfilename = \"x\"\n}\n// local.file.f.content\nlocal.file \"g\" {\n\tfilename = \"local.file.f.content\"\n}\nlocal.file \"h\" {\n\tfilename = local.file.f.content\n}\n"
+	ep := lsp.NewWasmEndpoint()
+	if _, err := ep.HandleMessage(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":1,"clientInfo":{"name":"Visual Studio Code"}}}`); err != nil {
+		t.Fatal(err)
+	}
+	didOpenDoc(t, ep, "file:///count.alloy", src, 1)
+	resp, err := ep.HandleMessage(`{"jsonrpc":"2.0","id":2,"method":"textDocument/codeLens","params":{"textDocument":{"uri":"file:///count.alloy"}}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(resp, "reference") < 1 || !strings.Contains(resp, `"1 reference"`) {
+		t.Fatalf("expected a single reference, got: %s", resp)
+	}
+}
+
+func TestWindowsLineEndings(t *testing.T) {
+	src := "local.file_match \"f\" {\r\n\tpath_targets = [\r\n\t\t{\"__path__\" = \"a\"}\r\n\t]\r\n}\r\n"
+	got := quickFixes(t, newEndpoint(t), "file:///crlf.alloy", src, "missing ','")
+	if !strings.Contains(got, `"range":{"start":{"line":2,"character":20},"end":{"line":2,"character":20}},"newText":","`) {
+		t.Fatalf("the comma must be added before the line break, got: %s", got)
+	}
+}

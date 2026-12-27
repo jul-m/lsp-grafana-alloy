@@ -239,6 +239,15 @@ func buildModuleScope(blocks []Block, parent *ModuleContext, filename, content s
 
 func buildModuleNamespace(block Block, filename, content string, resolver ModuleResolver) *ModuleNamespace {
 	ns := &ModuleNamespace{Name: block.Label, Kind: block.Name, Block: block, Declares: map[string]*CustomComponent{}}
+	if block.Name == "import.string" {
+		module, ok := parseModuleLiteral(block, content)
+		if !ok {
+			return ns
+		}
+		ns.Resolved = true
+		ns.addDeclares(module, filename, content)
+		return ns
+	}
 	if block.Name != "import.file" || resolver == nil {
 		return ns
 	}
@@ -250,14 +259,47 @@ func buildModuleNamespace(block Block, filename, content string, resolver Module
 	ns.Path = module.Path
 	ns.Resolved = len(module.Files) > 0
 	for _, src := range module.Files {
-		moduleFile := Parse(src.Filename, src.Content)
-		for _, c := range extractDeclares(moduleFile.Blocks, block.Label, src.Filename, src.Content) {
-			if _, exists := ns.Declares[c.Name]; !exists {
-				ns.Declares[c.Name] = c
-			}
-		}
+		ns.addDeclares(Parse(src.Filename, src.Content), src.Filename, src.Content)
 	}
 	return ns
+}
+
+func (n *ModuleNamespace) addDeclares(module *File, filename, content string) {
+	for _, c := range extractDeclares(module.Blocks, n.Name, filename, content) {
+		if _, exists := n.Declares[c.Name]; !exists {
+			n.Declares[c.Name] = c
+		}
+	}
+}
+
+// parseModuleLiteral parses the module an import.string block holds in a raw string. Positions are
+// those of the enclosing file: everything around the module is blanked, not removed.
+func parseModuleLiteral(block Block, content string) (*File, bool) {
+	for _, attr := range block.Attributes {
+		if attr.Name != "content" {
+			continue
+		}
+		value, valueRange, ok := AttributeValueAndRange(content, attr)
+		if !ok || len(value) < 2 || value[0] != '`' || strings.IndexByte(value[1:], '`') != len(value)-2 {
+			return nil, false
+		}
+		start := valueRange.Start.Character
+		for _, line := range Lines(content)[:valueRange.Start.Line] {
+			start += len(line) + 1
+		}
+		start += strings.IndexByte(content[start:], '`') + 1
+		end := start + len(value) - 2
+
+		blanked := []byte(content[:end])
+		for i := range blanked[:start] {
+			if blanked[i] != '\n' {
+				blanked[i] = ' '
+			}
+		}
+		module := Parse("", string(blanked))
+		return module, len(module.Diagnostics) == 0
+	}
+	return nil, false
 }
 
 func extractDeclares(blocks []Block, namespace, source, content string) []*CustomComponent {

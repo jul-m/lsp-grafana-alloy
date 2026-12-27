@@ -96,7 +96,7 @@ func IsNumberLiteral(v string) bool {
 
 // ExtractRefs returns dotted references found in rhs, ignoring strings and comments.
 func ExtractRefs(rhs string) []string {
-	matches := refPattern.FindAllStringSubmatch(blankStringsAndComments(rhs, true), -1)
+	matches := refPattern.FindAllStringSubmatch(BlankStringsAndComments(rhs, true), -1)
 	out := make([]string, 0, len(matches))
 	seen := map[string]bool{}
 	for _, m := range matches {
@@ -114,7 +114,7 @@ func ExtractRefs(rhs string) []string {
 // BareIdentifierReferenceDiagnostics reports unresolved bare identifiers used as map values.
 // Keys starting with "__" are treated as raw string fields and are not flagged here.
 func BareIdentifierReferenceDiagnostics(rhs string, rhsRange Range, blocks []Block) []Diagnostic {
-	clean := blankStringsAndComments(rhs, false)
+	clean := BlankStringsAndComments(rhs, false)
 	lines := strings.Split(clean, "\n")
 	var out []Diagnostic
 	seen := map[string]bool{}

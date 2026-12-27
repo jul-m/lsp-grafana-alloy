@@ -42,9 +42,9 @@ func isComputedValue(expression string) bool {
 	return false
 }
 
-// blankStringsAndComments replaces the content of strings and comments with spaces, keeping offsets.
+// BlankStringsAndComments replaces the content of strings and comments with spaces, keeping offsets.
 // It works on incomplete text, unlike the Alloy parser.
-func blankStringsAndComments(text string, blankStrings bool) string {
+func BlankStringsAndComments(text string, blankStrings bool) string {
 	out := []byte(text)
 	blank := func(from, to int) {
 		for i := from; i < to && i < len(out); i++ {

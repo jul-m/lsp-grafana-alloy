@@ -114,6 +114,48 @@ func TestImportFileDirectory(t *testing.T) {
 	}
 }
 
+func TestImportStringLiteral(t *testing.T) {
+	imported := func(content, body string) string {
+		return "// é\nimport.string \"math\" {\n\tcontent = " + content + "\n}\n\n" + body
+	}
+	raw := "`" + addModuleSource + "`"
+	cases := []struct {
+		name, main, want string
+	}{
+		{"valid use", imported(raw, "math.add \"x\" {\n\ta = 1\n}\n"), "[]"},
+		{"missing argument", imported(raw, "math.add \"x\" {}\n"), "missing required attribute 'a'"},
+		{"unknown component", imported(raw, "math.nope \"x\" {}\n"), "unknown component 'nope' in module 'math'"},
+		{"unknown export", imported(raw, "math.add \"x\" {\n\ta = 1\n}\nmath.add \"y\" {\n\ta = math.add.x.nope\n}\n"), "nope"},
+		{"module being typed", imported("`declare \"add\" {`", "math.nope \"x\" {}\n"), "[]"},
+		{"computed content", imported("`declare \"add\" ` + `{}`", "math.nope \"x\" {}\n"), "[]"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := diagnosticsFor(t, fileURIFor(t.TempDir(), "main.alloy"), tc.main)
+			if !strings.Contains(got, tc.want) {
+				t.Fatalf("expected %q, got: %s", tc.want, got)
+			}
+		})
+	}
+}
+
+func TestImportStringDefinition(t *testing.T) {
+	main := "import.string \"math\" {\n\tcontent = `" + addModuleSource + "`\n}\n\nmath.add \"x\" {\n\ta = 1\n}\n"
+	uri := fileURIFor(t.TempDir(), "main.alloy")
+	ep := newEndpoint(t)
+	didOpenDoc(t, ep, uri, main, 1)
+
+	line, col := positionOf(t, main, "math.add", 6)
+	resp, err := ep.HandleMessage(fmt.Sprintf(`{"jsonrpc":"2.0","id":9,"method":"textDocument/definition","params":{"textDocument":{"uri":%s},"position":{"line":%d,"character":%d}}}`, quoteJSON(uri), line, col))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantLine, wantCol := positionOf(t, main, `add" {`, 0)
+	if want := fmt.Sprintf(`"start":{"line":%d,"character":%d}`, wantLine, wantCol); !strings.Contains(resp, want) {
+		t.Fatalf("expected the declare label at %s, got: %s", want, resp)
+	}
+}
+
 // The WASM build runs with Unix path rules even when the editor runs on Windows.
 func TestWindowsDriveURIs(t *testing.T) {
 	const uri, modURI = "file:///c%3A/my%20conf/main.alloy", "file:///c%3A/my%20conf/math.alloy"

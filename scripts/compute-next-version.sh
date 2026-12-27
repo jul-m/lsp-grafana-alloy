@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Prints the next version (X.Y.Z), computed from the latest published GitHub release. Used by ci.yml
+# Prints the next version (X.Y.Z), computed from the latest published version. Used by ci.yml
 # to set the version on feat/* and fix/* branches (see docs/CONTRIBUTING.md).
 #
 # Usage: compute-next-version.sh <minor|patch>
@@ -25,7 +25,12 @@ if [[ -z "$latest" ]]; then
 	exit 0
 fi
 
-IFS='.' read -r major minor patch <<< "${latest#v}"
+# main may hold a newer version than the latest release: the one release.yml is publishing right now.
+merged=$(gh api "repos/{owner}/{repo}/contents/ide-plugins/vscode-grafana-alloy-lsp/package.json?ref=main" \
+	-H "Accept: application/vnd.github.raw" --jq .version)
+base=$(printf '%s\n' "${latest#v}" "$merged" | sort -V | tail -n 1)
+
+IFS='.' read -r major minor patch <<< "$base"
 if [[ "$BUMP" == "minor" ]]; then
 	echo "$major.$((minor + 1)).0"
 else
