@@ -8,6 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The VS Code extension is bundled: the package holds about 15 files instead of more than 300.
+
+### Fixed
+
+- Quick fixes are offered for mistyped argument names, including those of custom components, and only for names close
+  to the mistake.
+- Errors underline the whole argument name.
+- Exports and module arguments are suggested while a value is still missing.
+
 ## [0.6.0] - 2026-12-27
 
 ### Changed

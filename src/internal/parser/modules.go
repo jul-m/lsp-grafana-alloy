@@ -188,9 +188,11 @@ func parseIgnoringErrorLines(file *File, filename, content string) *File {
 	current := file
 	for pass := 0; pass < 4 && len(current.Diagnostics) > 0; pass++ {
 		for _, d := range current.Diagnostics {
-			// An error reported on an empty line (EOF) belongs to the nearest non-empty line above.
+			// An error reported on an empty line (EOF), or on the brace that follows an attribute without
+			// value, belongs to the nearest line above.
+			missingValue := strings.HasPrefix(d.Message, "expected expression")
 			for i := d.Range.Start.Line; i >= 0; i-- {
-				if i < len(lines) && strings.TrimSpace(lines[i]) != "" {
+				if i < len(lines) && strings.TrimSpace(lines[i]) != "" && (!missingValue || strings.Trim(lines[i], "}]), \t\r") != "") {
 					lines[i] = ""
 					break
 				}

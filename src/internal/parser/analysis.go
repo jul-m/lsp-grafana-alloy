@@ -14,6 +14,8 @@ type Analysis struct {
 	Diagnostics         []Diagnostic
 	// Schema is the schema used by the semantic stages, including custom components.
 	Schema SemanticSchema
+	// Recovered is File parsed again without the lines in error, to keep blocks known while typing.
+	Recovered *File
 	// Modules lists declares and imports visible from the analyzed file.
 	Modules *ModuleContext
 }
@@ -38,7 +40,8 @@ func AnalyzeWithResolver(filename, content string, schema SemanticSchema, resolv
 	}
 
 	if schema != nil {
-		analysis.Modules = BuildModuleContext(parseIgnoringErrorLines(file, filename, content), filename, content, resolver)
+		analysis.Recovered = parseIgnoringErrorLines(file, filename, content)
+		analysis.Modules = BuildModuleContext(analysis.Recovered, filename, content, resolver)
 		schema = NewModuleSchema(schema, analysis.Modules)
 		analysis.Schema = schema
 	}

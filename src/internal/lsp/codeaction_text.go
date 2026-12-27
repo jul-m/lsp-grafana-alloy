@@ -167,7 +167,7 @@ func allowedNestedBlocksAt(doc *document, line, char int) []string {
 	}
 	component := ctx[0]
 	parentScope := parser.PathKey(ctx[1 : len(ctx)-1])
-	attrs := parser.ResolvedAttrsForScope(component, parentScope)
+	attrs := doc.schemaAt(line, char).ResolvedAttrsForScope(component, parentScope)
 	if attrs == nil {
 		return nil
 	}
@@ -193,7 +193,7 @@ func allowedAttributesAt(doc *document, line, char int) []string {
 		return nil
 	}
 	component, scopeKey := scopeForContext(ctx)
-	attrs := parser.ResolvedAttrsForScope(component, scopeKey)
+	attrs := doc.schemaAt(line, char).ResolvedAttrsForScope(component, scopeKey)
 	if attrs == nil {
 		return nil
 	}

@@ -296,6 +296,9 @@ func referenceTargets(doc *document) []referenceTarget {
 	if doc.file != nil {
 		blocks = append(blocks, parser.FlatBlocks(doc.file.Blocks)...)
 	}
+	if doc.analysis != nil && doc.analysis.Recovered != nil && doc.analysis.Recovered != doc.file {
+		blocks = append(blocks, parser.FlatBlocks(doc.analysis.Recovered.Blocks)...)
+	}
 	blocks = append(blocks, fallbackReferenceBlocksFromText(doc.text)...)
 
 	for _, block := range blocks {
