@@ -82,6 +82,6 @@
   },
   "dependencies": {
     "vscode-jsonrpc": "^8.0.0",
-    "vscode-languageclient": "^9.0.0"
+    "vscode-languageclient": "^12.0.0"
   }
 }
