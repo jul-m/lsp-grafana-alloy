@@ -79,6 +79,15 @@
     "webpack": "^5.114.2",
     "webpack-cli": "^7.3.3"
   },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.8"
+    },
+    "mocha": {
+      "glob": "^14.0.6",
+      "minimatch": "^11.0.8"
+    }
+  },
   "dependencies": {
     "vscode-jsonrpc": "^8.2.1",
     "vscode-languageclient": "^9.0.0"
