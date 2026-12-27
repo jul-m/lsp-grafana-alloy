@@ -81,6 +81,13 @@ suite('Alloy Extension Test Suite', () => {
 		);
 	}
 
+	suiteSetup(async function () {
+		// Starting VS Code and loading the WebAssembly server takes much longer than any single test.
+		this.timeout(90000);
+		const doc = await openExampleFile('valid-basic.alloy');
+		await withRetries(() => waitForProviderReady(doc), 15);
+	});
+
 	test('Every contributed command is registered', async () => {
 		const doc = await openExampleFile('valid-basic.alloy');
 		await waitForProviderReady(doc);
@@ -134,7 +141,7 @@ suite('Alloy Extension Test Suite', () => {
 			);
 
 			editor!.selection = new vscode.Selection(new vscode.Position(targetLine, 0), new vscode.Position(targetLine, 0));
-			await vscode.commands.executeCommand('type', { text: '\t\ts' });
+			await insertAtCursor(editor!, '\t\ts');
 			await vscode.commands.executeCommand('editor.action.triggerSuggest');
 
 			const completionList = await withRetries(async () => {
@@ -189,6 +196,14 @@ suite('Alloy Extension Test Suite', () => {
 		await editor.edit((editBuilder) => {
 			editBuilder.insert(insertPos, '\n'.repeat(missingLines));
 		});
+	}
+
+	// The `type` command only reaches the focused editor, so it does nothing when the test window is in the background.
+	async function insertAtCursor(editor: vscode.TextEditor, text: string): Promise<void> {
+		const start = editor.selection.active;
+		await editor.edit((editBuilder) => editBuilder.insert(start, text));
+		const end = editor.document.positionAt(editor.document.offsetAt(start) + text.length);
+		editor.selection = new vscode.Selection(end, end);
 	}
 
 	async function restoreDocumentText(editor: vscode.TextEditor, originalText: string): Promise<void> {
@@ -354,7 +369,7 @@ suite('Alloy Extension Test Suite', () => {
 		try {
 			editor!.selection = new vscode.Selection(new vscode.Position(4, 0), new vscode.Position(4, 0));
 			await vscode.commands.executeCommand('editor.action.triggerSuggest');
-			await vscode.commands.executeCommand('type', { text: 'loki' });
+			await insertAtCursor(editor!, 'loki');
 
 			const labelsAfterLoki = await withRetries(async () => {
 				const result = await vscode.commands.executeCommand<any>(
@@ -375,7 +390,7 @@ suite('Alloy Extension Test Suite', () => {
 				`expected several loki.* component suggestions after typing loki, got: ${labelsAfterLoki.slice(0, 20).join(', ')}`
 			);
 
-			await vscode.commands.executeCommand('type', { text: '.' });
+			await insertAtCursor(editor!, '.');
 			const afterDotText = editor!.document.lineAt(4).text;
 			assert.ok(
 				afterDotText.startsWith('loki.'),
@@ -421,7 +436,7 @@ suite('Alloy Extension Test Suite', () => {
 			});
 			editor!.selection = new vscode.Selection(new vscode.Position(19, 0), new vscode.Position(19, 0));
 			await vscode.commands.executeCommand('editor.action.triggerSuggest');
-			await vscode.commands.executeCommand('type', { text: 'loki' });
+			await insertAtCursor(editor!, 'loki');
 
 			const labelsAfterLoki = await withRetries(async () => {
 				const result = await vscode.commands.executeCommand<any>(
@@ -442,7 +457,7 @@ suite('Alloy Extension Test Suite', () => {
 				`expected several loki.* component suggestions on line 20, got: ${labelsAfterLoki.slice(0, 20).join(', ')}`
 			);
 
-			await vscode.commands.executeCommand('type', { text: '.' });
+			await insertAtCursor(editor!, '.');
 			const afterDotText = editor!.document.lineAt(19).text;
 			assert.ok(
 				afterDotText.startsWith('loki.'),
@@ -846,7 +861,7 @@ suite('Alloy Extension Test Suite', () => {
 		const editor = vscode.window.activeTextEditor;
 		assert.ok(editor, 'an active editor is required');
 
-		// Simule l'acceptation de la complétion "format =".
+		// Simulates accepting the "format =" completion.
 		await editor!.edit((editBuilder) => {
 			editBuilder.insert(new vscode.Position(1, 1), 'format = ');
 		});
@@ -866,7 +881,7 @@ suite('Alloy Extension Test Suite', () => {
 		);
 		proofLog('post-accept-format-completion-labels', enumLabels.slice(0, 20));
 
-		// Supprime la ligne entière puis remet une tabulation (geste utilisateur signalé).
+		// Deletes the whole line, then types a tab again.
 		await editor!.edit((editBuilder) => {
 			editBuilder.delete(new vscode.Range(new vscode.Position(1, 0), new vscode.Position(2, 0)));
 		});
@@ -1033,7 +1048,7 @@ suite('Alloy Extension Test Suite', () => {
 		assert.ok(!labels.includes('"json"'), `unexpected stale enum value "json" after delete+retab: ${labels.slice(0, 20).join(', ')}`);
 	});
 
-	test('Bug 1: sibling block with attrs cleared incrementally re-proposes all 3 arguments', async () => {
+	test('sibling block with attrs cleared incrementally re-proposes all 3 arguments', async () => {
 		// bitvize starts with all 3 attrs populated.
 		// The user deletes the content of each attr one by one (keeping the indented blank line).
 		// After every cleared attr, it must reappear in completions.
@@ -1138,16 +1153,16 @@ suite('Alloy Extension Test Suite', () => {
 				typeof item?.label === 'string' ? item.label : String(item?.label?.label ?? '')
 			);
 			if (!found.includes('targets') || !found.includes('forward_to') || !found.includes('tail_from_end')) {
-				throw new Error(`BUG 1: missing attrs after clearing all bitvize content: ${found.slice(0, 10).join(', ')}`);
+				throw new Error(`missing attrs after clearing all bitvize content: ${found.slice(0, 10).join(', ')}`);
 			}
 			return found;
 		});
-		assert.ok(step3.includes('targets'), `BUG 1: expected 'targets' after clearing all bitvize attrs, got: ${step3.slice(0, 20).join(', ')}`);
-		assert.ok(step3.includes('tail_from_end'), `BUG 1: expected 'tail_from_end' after clearing all bitvize attrs, got: ${step3.slice(0, 20).join(', ')}`);
-		assert.ok(step3.includes('forward_to'), `BUG 1: expected 'forward_to' after clearing all bitvize attrs, got: ${step3.slice(0, 20).join(', ')}`);
+		assert.ok(step3.includes('targets'), `expected 'targets' after clearing all bitvize attrs, got: ${step3.slice(0, 20).join(', ')}`);
+		assert.ok(step3.includes('tail_from_end'), `expected 'tail_from_end' after clearing all bitvize attrs, got: ${step3.slice(0, 20).join(', ')}`);
+		assert.ok(step3.includes('forward_to'), `expected 'forward_to' after clearing all bitvize attrs, got: ${step3.slice(0, 20).join(', ')}`);
 	});
 
-	test('Bug 2: char-by-char deletion from accepted "logfmt" value returns arg completions not enum', async () => {
+	test('char-by-char deletion from accepted "logfmt" value returns arg completions not enum', async () => {
 		// Start with valid logging block — format = "logfmt" accepted as a complete value.
 		// No other attributes are pre-declared, so after erasing "format = \"logfmt\"" both
 		// format and level must be offered.  The server must NOT return stale enum values
@@ -1205,15 +1220,15 @@ suite('Alloy Extension Test Suite', () => {
 				typeof item?.label === 'string' ? item.label : String(item?.label?.label ?? '')
 			);
 			if (!found.includes('format')) {
-				throw new Error(`BUG 2: 'format' not yet offered after deletion: ${found.slice(0, 10).join(', ')}`);
+				throw new Error(`'format' not yet offered after deletion: ${found.slice(0, 10).join(', ')}`);
 			}
 			return found;
 		});
 
-		assert.ok(!result.includes('"logfmt"'), `BUG 2: stale "logfmt" still shown after deletion to \\t: ${result.slice(0, 20).join(', ')}`);
-		assert.ok(!result.includes('"json"'), `BUG 2: stale "json" still shown after deletion to \\t: ${result.slice(0, 20).join(', ')}`);
-		assert.ok(result.includes('format'), `BUG 2: expected 'format' arg after deletion, got: ${result.slice(0, 20).join(', ')}`);
-		assert.ok(result.includes('level'), `BUG 2: expected 'level' arg after deletion, got: ${result.slice(0, 20).join(', ')}`);
+		assert.ok(!result.includes('"logfmt"'), `stale "logfmt" still shown after deletion to \\t: ${result.slice(0, 20).join(', ')}`);
+		assert.ok(!result.includes('"json"'), `stale "json" still shown after deletion to \\t: ${result.slice(0, 20).join(', ')}`);
+		assert.ok(result.includes('format'), `expected 'format' arg after deletion, got: ${result.slice(0, 20).join(', ')}`);
+		assert.ok(result.includes('level'), `expected 'level' arg after deletion, got: ${result.slice(0, 20).join(', ')}`);
 	});
 
 	test('Pre-typed quote completion does not provide quoted enum insert text', async () => {
@@ -1257,7 +1272,11 @@ suite('Alloy Extension Test Suite', () => {
 		);
 	});
 
-	test('Complex-config line 20 and 63: completion between "" suggests refs/functions and replaces exact quotes', async () => {
+	test('Complex-config line 20 and 63: completion between "" suggests refs/functions and replaces exact quotes', async function () {
+		// VS Code only shows the suggest widget in a focused window, which a developer may be using for something else.
+		if (!vscode.window.state.focused && !process.env.CI) {
+			this.skip();
+		}
 		const doc = await openExampleFile('complex-config.alloy');
 		await waitForProviderReady(doc);
 		const editor = vscode.window.activeTextEditor;

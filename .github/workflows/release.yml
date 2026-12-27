@@ -1,55 +1,121 @@
 name: Release
 
 on:
-  push:
-    tags: ["v*.*.*"]
+  pull_request:
+    types: [closed]
+  # Publishes the version found on main, to retry a release that failed.
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   release:
-    name: Draft release
-    runs-on: ubuntu-latest
+    name: Build and publish release
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      VERSION: ${{ github.ref_name }}
-      PLUGIN: ide-plugins/vscode-grafana-alloy-lsp
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+        github.event.pull_request.merged == true && (
+          startsWith(github.event.pull_request.head.ref, 'feat/') ||
+          startsWith(github.event.pull_request.head.ref, 'fix/')
+        )
+      )
+
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          submodules: true # the generator tests read the Alloy documentation
-      - uses: actions/setup-go@v7
+          ref: main
+          submodules: true
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Check that the tag matches the extension version
-        run: |
-          expected="v$(node -p "require('./$PLUGIN/package.json').version")"
-          if [ "$VERSION" != "$expected" ]; then
-            echo "::error::tag $VERSION does not match package.json version $expected"
-            exit 1
-          fi
-      - run: make check test
-      - name: Build native servers
-        run: make cross VERSION="$VERSION"
-      - name: Build WebAssembly artifacts
-        run: |
-          make wasm VERSION="$VERSION"
-          cp lsp-parser.wasm wasm_exec.js release/
-      - name: Build and test the VS Code extension
-        working-directory: ${{ env.PLUGIN }}
-        run: |
-          npm ci
-          npx vsce package --out "$GITHUB_WORKSPACE/release/vscode-grafana-alloy-lsp-${VERSION#v}.vsix"
-          npm run verify
-          xvfb-run -a node --network-family-autoselection-attempt-timeout=5000 ./dist/test/runTest.js
-      - name: Checksums
-        working-directory: release
-        run: sha256sum -- * > SHA256SUMS
-      - name: Create the draft release
+
+      - name: Build and test the release files
+        run: scripts/build-tests.sh
+
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$VERSION" release/* --draft --verify-tag --generate-notes --title "$VERSION"
+        run: |  # shell
+          # Publish the version committed by ci.yml, with its changelog section as notes
+          version=$(node -p "require('./ide-plugins/vscode-grafana-alloy-lsp/package.json').version")
+          notes_file=$(mktemp)
+          # Wrapped lines are rejoined: GitHub renders line breaks in release notes.
+          awk -v title="## [$version]" '
+            index($0, title) == 1 { inside = 1; next }
+            /^## \[/ || /^\[[^]]+\]: / { inside = 0 }
+            !inside || (!seen && !NF) { next }
+            /^ +[^ *-]/ { sub(/^ +/, " "); line = line $0; next }
+            { if (seen) print line; line = $0; seen = 1 }
+            END { if (seen) print line }
+          ' CHANGELOG.md > "$notes_file"
+          if [[ ! -s "$notes_file" ]]; then
+            echo "::error::CHANGELOG.md has no section for $version."
+            exit 1
+          fi
+
+          gh release create "v$version" release/* \
+            --target "$(git rev-parse HEAD)" \
+            --title "v$version" \
+            --notes-file "$notes_file" \
+            --generate-notes
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+
+      - name: Verify the published files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |  # shell
+          # Download the release and check it against the local checksums
+          gh release download "$TAG" --dir published
+          cd published
+          sha256sum --check ../release/SHA256SUMS
+
+  sync-open-branches:
+    name: Sync open managed branches with main
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge main into other open managed branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGED_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |  # shell
+          # Merge main into other open managed branches
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          gh pr list --state open --json number,headRefName,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository | not) | select(.headRefName | test("^(feat|fix)/")) | "\(.number) \(.headRefName)"' |
+          while read -r number branch; do
+            if [[ "$branch" == "$MERGED_BRANCH" ]]; then
+              continue
+            fi
+            echo "== Syncing $branch with main =="
+            git switch -C "$branch" "origin/$branch"
+            if git merge origin/main --no-edit && git push origin "$branch"; then
+              gh workflow run ci.yml --ref "$branch"
+            else
+              git merge --abort || true
+              gh pr comment "$number" --body "Could not merge \`main\` into this branch automatically. Please merge it manually."
+            fi
+          done

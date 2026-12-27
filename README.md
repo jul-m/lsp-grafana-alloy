@@ -115,8 +115,8 @@ See the [extension README](ide-plugins/vscode-grafana-alloy-lsp/README.md) for t
 
 ## Contributing
 
-Issues and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in
-[CHANGELOG.md](CHANGELOG.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+Issues and pull requests are welcome: see [CONTRIBUTING.md](docs/CONTRIBUTING.md). Changes are listed in
+[CHANGELOG.md](CHANGELOG.md). Report vulnerabilities as described in [SECURITY.md](docs/SECURITY.md).
 
 ## License
 

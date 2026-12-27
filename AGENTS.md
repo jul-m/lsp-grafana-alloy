@@ -98,7 +98,10 @@ Regenerate when:
 
 ## Validation Commands
 - `make test`: runs all Go tests.
-- `make check`: gofmt, `go vet` (native and WASM) and `go mod tidy` checks, as in CI.
+- `make check`: gofmt, `go vet` (native and WASM), staticcheck and `go mod tidy` checks.
+- `scripts/build-tests.sh`: everything CI and the release run, extension included.
+
+Version, changelog date, tag and release are handled by the workflows from the branch prefix (`docs/CONTRIBUTING.md`): never do them by hand.
 - `make generate`: regenerates registry metadata from `submodules/alloy`.
 - `make build`: builds the native stdio server.
 - `make wasm`: builds `lsp-parser.wasm` and refreshes `wasm_exec.js`.

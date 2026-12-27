@@ -8,6 +8,8 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X github.com/jul-m/lsp-grafana-alloy/src/internal/lsp.Version=$(patsubst v%,%,$(VERSION))
 TARGETS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
+STATICCHECK := honnef.co/go/tools/cmd/staticcheck@v0.8.2
+
 .PHONY: all build cross wasm test check clean generate generate-full submodule-init submodule-update
 
 all: build wasm
@@ -39,6 +41,7 @@ test:
 check:
 	@test -z "$$(gofmt -l src)" || { gofmt -l src; echo "run gofmt -w src"; exit 1; }
 	go vet ./src/...
+	go run $(STATICCHECK) ./src/...
 	GOOS=js GOARCH=wasm go vet ./src/cmd/lsp-wasm/
 	go mod tidy -diff
 

@@ -2,79 +2,147 @@ name: CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: read
+  statuses: write
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  PLUGIN: ide-plugins/vscode-grafana-alloy-lsp
 
 jobs:
-  backend:
-    name: Backend
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true # the generator tests read the Alloy documentation
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - name: Format, vet and module checks
-        run: make check
-      - name: Tests
-        run: make test
-      - name: Native builds for every platform, and WebAssembly
-        run: make cross wasm
-      - name: Known vulnerabilities
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./src/...
+  build-tests:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
 
-  registry:
-    name: Generated registry is up to date
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
+          ref: ${{ github.ref }}
           submodules: true
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - run: make generate
-      - run: git diff --exit-code -- src/registry/alloy_generated.go
 
-  vscode:
-    name: VS Code extension
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: ide-plugins/vscode-grafana-alloy-lsp
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: ide-plugins/vscode-grafana-alloy-lsp/package-lock.json
-      - run: npm ci
-      - name: Audit runtime dependencies
-        run: npm audit --omit=dev
-      - run: npm run build
-      - run: npm run verify
-      - name: Tests in VS Code
-        run: xvfb-run -a node --network-family-autoselection-attempt-timeout=5000 ./dist/test/runTest.js
-      - name: Package
-        run: npx vsce package --out vscode-grafana-alloy-lsp.vsix
-      - uses: actions/upload-artifact@v7
+          cache-dependency-path: ${{ env.PLUGIN }}/package-lock.json
+
+      - name: Enforce version on managed branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |  # shell
+          # Enforce version on managed branches
+          case "$BRANCH" in
+            feat/*) bump="minor" ;;
+            fix/*) bump="patch" ;;
+            *) echo "Not a managed branch ($BRANCH) - skipping version enforcement."; exit 0 ;;
+          esac
+
+          expected=$(scripts/compute-next-version.sh "$bump")
+          actual=$(node -p "require('./$PLUGIN/package.json').version")
+          if [[ "$expected" == "$actual" ]]; then
+            echo "Version already up to date ($actual)."
+            exit 0
+          fi
+
+          npm --prefix "$PLUGIN" version "$expected" --no-git-tag-version
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add "$PLUGIN/package.json" "$PLUGIN/package-lock.json"
+          git commit -m "ci(versioning): bump version to $expected"
+          git push origin "HEAD:$BRANCH"
+
+      # Dated before the tests and pushed after them: the pushed commit is exactly what passed.
+      - name: Date the changelog of a ready pull request
+        id: changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |  # shell
+          # Date the changelog of a branch with a non-draft pull request
+          case "$BRANCH" in
+            feat/*|fix/*) ;;
+            *) echo "Not a managed branch ($BRANCH) - changelog left as is."; exit 0 ;;
+          esac
+
+          # The pull request of a fork's branch lives in the parent repository.
+          upstream=$(gh api "repos/$GITHUB_REPOSITORY" --jq '.parent.full_name // .full_name')
+          ready=$(gh api -X GET "repos/$upstream/pulls" -f state=open -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH" \
+            --jq '[.[] | select(.draft | not)] | length')
+          if [[ "$ready" == 0 ]]; then
+            echo "No ready pull request for $BRANCH - changelog left as is."
+            exit 0
+          fi
+
+          version=$(node -p "require('./$PLUGIN/package.json').version")
+          # A section dated for a version that was never released goes to the current one.
+          latest=$(grep -m1 -oE '^## \[[0-9]+\.[0-9]+\.[0-9]+\]' CHANGELOG.md | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+          replaced=""
+          if [[ -n "$latest" && "$latest" != "$version" ]]; then
+            status=0
+            git ls-remote --exit-code --tags origin "refs/tags/v$latest" > /dev/null || status=$?
+            case "$status" in
+              0) ;;
+              2) replaced="$latest" ;;
+              *) echo "::error::Could not check tag v$latest (git exited with $status)."; exit "$status" ;;
+            esac
+          fi
+          scripts/date-changelog.sh "$version" "$replaced"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Known vulnerabilities
+        run: |  # shell
+          # Check the Go code and the npm packages shipped in the extension
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./src/...
+          npm --prefix "$PLUGIN" audit --package-lock-only --omit=dev
+
+      - name: Build and test
+        run: scripts/build-tests.sh
+
+      - name: Upload the VS Code extension
+        uses: actions/upload-artifact@v7
         with:
           name: vsix
-          path: ide-plugins/vscode-grafana-alloy-lsp/vscode-grafana-alloy-lsp.vsix
+          path: release/*.vsix
           retention-days: 14
+
+      - name: Push the dated changelog
+        if: steps.changelog.outputs.version != ''
+        env:
+          VERSION: ${{ steps.changelog.outputs.version }}
+          BRANCH: ${{ github.ref_name }}
+        run: |  # shell
+          # Push the dated changelog, now that the tests passed
+          if git diff --quiet -- CHANGELOG.md; then
+            echo "Changelog already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add CHANGELOG.md
+          git commit -m "ci(versioning): date the changelog for $VERSION"
+          git push origin "HEAD:$BRANCH"
+
+      # A commit status, not a check run: GitHub ignores the checks of workflow_dispatch runs for
+      # required status checks, and that event is how CI starts after a push made by a workflow.
+      - name: Report the required status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ job.status == 'success' && 'success' || 'failure' }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |  # shell
+          # Report the result on the tested commit
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" \
+            -f context="Build & Tests Results" -f state="$STATE" -f target_url="$RUN_URL"

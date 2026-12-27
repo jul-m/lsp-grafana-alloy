@@ -586,10 +586,7 @@ func fallbackAttrInfoByName(attrName string) (types.AttrInfo, bool) {
 		return types.AttrInfo{}, false
 	}
 
-	matches := []types.AttrInfo{}
-	for _, info := range parser.FindAttrInfosByName(attrName) {
-		matches = append(matches, info)
-	}
+	matches := parser.FindAttrInfosByName(attrName)
 	if len(matches) == 0 {
 		return types.AttrInfo{}, false
 	}

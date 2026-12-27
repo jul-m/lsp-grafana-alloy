@@ -12,7 +12,14 @@ async function main() {
 		await runTests({
 			extensionDevelopmentPath: path.resolve(__dirname, '../../'),
 			extensionTestsPath: path.resolve(__dirname, './suite'),
-			launchArgs: ['--disable-extensions', `--user-data-dir=${userDataDir}`],
+			launchArgs: [
+				'--disable-extensions',
+				`--user-data-dir=${userDataDir}`,
+				// Keep timers at full speed when the test window is hidden or in the background.
+				'--disable-background-timer-throttling',
+				'--disable-backgrounding-occluded-windows',
+				'--disable-renderer-backgrounding',
+			],
 		});
 	} catch (err) {
 		console.error('Failed to run tests:', err);

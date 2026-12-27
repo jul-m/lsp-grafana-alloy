@@ -2677,7 +2677,7 @@ func TestWasmEndpointStaleValueContextAfterDeletion(t *testing.T) {
 	ep := lsp.NewWasmEndpoint()
 	_, _ = ep.HandleMessage(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":1}}`)
 
-	// BUG #3 TEST: Value context should reset after deleting value
+	// Value context should reset after deleting value
 	// Start with format = "logfmt"
 	initialText := `loki.source.file "local" {
   targets = ["/var/logs/app.log"]
@@ -2710,7 +2710,7 @@ func TestWasmEndpointStaleValueContextAfterDeletion(t *testing.T) {
 	var dec2 completionResponse
 	json.Unmarshal([]byte(resp2), &dec2)
 
-	// BUG #3: If stale value context exists, we get enum/format suggestions instead of block args
+	// If stale value context exists, we get enum/format suggestions instead of block args
 	// After fix, we should get block argument suggestions like "tail_from_end"
 	foundBlockArg := false
 	foundEnumValue := false
@@ -2724,7 +2724,7 @@ func TestWasmEndpointStaleValueContextAfterDeletion(t *testing.T) {
 	}
 
 	if foundEnumValue && !foundBlockArg {
-		t.Fatalf("BUG #3 DETECTED: Stale value context - got enum values instead of block args. Response: %s", resp2)
+		t.Fatalf("Stale value context - got enum values instead of block args. Response: %s", resp2)
 	}
 }
 
@@ -2974,7 +2974,7 @@ func TestWasmEndpointEnumCompletionWithPreQuotedString(t *testing.T) {
 	ep := lsp.NewWasmEndpoint()
 	_, _ = ep.HandleMessage(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":1}}`)
 
-	// BUG #1 DETAILED: Test that document structure is truly preserved
+	// Test that document structure is truly preserved
 	// When user has valid config and types an incomplete block
 	text := `prometheus.scrape "default" {
   targets = [{"__address__" = "localhost:9090"}]
@@ -2998,7 +2998,7 @@ logging {
 	}
 
 	// Should have top-level completions (prometheus components)
-	// If BUG #1 exists, structure collapsed and we get wrong context
+	// A collapsed structure would give the wrong context here.
 	foundPrometheus := false
 	for _, item := range decoded.Items() {
 		if strings.Contains(item.Label, "prometheus") {
@@ -3008,15 +3008,15 @@ logging {
 	}
 
 	if !foundPrometheus {
-		t.Fatalf("BUG #1 DETECTED: Expected prometheus completions after incomplete block, got: %s", resp)
+		t.Fatalf("Expected prometheus completions after incomplete block, got: %s", resp)
 	}
 }
 
-func TestWasmEndpointEnumCompletionWithPreQuotedString_Bug4(t *testing.T) {
+func TestWasmEndpointEnumCompletionInsideQuotesIsUnquoted(t *testing.T) {
 	ep := lsp.NewWasmEndpoint()
 	_, _ = ep.HandleMessage(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"processId":1}}`)
 
-	// BUG #4: Test that when user types level = "" and triggers completion,
+	// Test that when user types level = "" and triggers completion,
 	// the enum suggestions use proper format without extra quotes
 	// Before fix: accepting "info" between "" would create ""info""
 	text := `logging {
@@ -3045,17 +3045,17 @@ func TestWasmEndpointEnumCompletionWithPreQuotedString_Bug4(t *testing.T) {
 		if item.Label == `"info"` {
 			foundInfo = true
 			if strings.Contains(resp, `"label":"\"info\""`) && strings.Contains(resp, `"insertText":"\"info\""`) {
-				t.Fatalf("BUG #4: expected unquoted insertText when cursor is inside quotes, got: %s", resp)
+				t.Fatalf("expected unquoted insertText when cursor is inside quotes, got: %s", resp)
 			}
 			break
 		}
 	}
 	if !foundInfo {
-		t.Fatalf("BUG #4: expected 'info' enum completion, got: %s", resp)
+		t.Fatalf("expected 'info' enum completion, got: %s", resp)
 	}
 }
 
-// TestWasmEndpointCompletionAfterIncrementalAttrDeletionFromSiblingBlock tests Bug 1:
+// TestWasmEndpointCompletionAfterIncrementalAttrDeletionFromSiblingBlock covers:
 // A "bitvize" block initially has all 3 attrs. The user deletes their content one-by-one
 // via incremental range edits (leaving the indented blank line). After each deletion,
 // the newly-absent attr must reappear in completions; when all three are gone ALL should be offered.
@@ -3166,17 +3166,17 @@ func TestWasmEndpointCompletionAfterIncrementalAttrDeletionFromSiblingBlock(t *t
 		labels3[item.Label] = true
 	}
 	if !labels3["targets"] {
-		t.Fatalf("BUG 1: expected 'targets' after deleting all bitvize attrs, got: %s", resp3)
+		t.Fatalf("expected 'targets' after deleting all bitvize attrs, got: %s", resp3)
 	}
 	if !labels3["tail_from_end"] {
-		t.Fatalf("BUG 1: expected 'tail_from_end' after deleting all bitvize attrs, got: %s", resp3)
+		t.Fatalf("expected 'tail_from_end' after deleting all bitvize attrs, got: %s", resp3)
 	}
 	if !labels3["forward_to"] {
-		t.Fatalf("BUG 1: expected 'forward_to' after deleting all bitvize attrs, got: %s", resp3)
+		t.Fatalf("expected 'forward_to' after deleting all bitvize attrs, got: %s", resp3)
 	}
 }
 
-// TestWasmEndpointCompletionAfterIncrementalCharDeletionFromValidEnumValue tests Bug 2:
+// TestWasmEndpointCompletionAfterIncrementalCharDeletionFromValidEnumValue covers:
 // The user types "format = \"logfmt\"" in a logging block (valid state, parser context available),
 // then deletes char-by-char going through invalid intermediate states, back to "\t".
 // At the final "\t" state the attr completions must include "format" and "level",
@@ -3278,13 +3278,13 @@ func TestWasmEndpointCompletionAfterIncrementalCharDeletionFromValidEnumValue(t 
 	}
 
 	if labels[`"logfmt"`] || labels[`"json"`] {
-		t.Fatalf("BUG 2: stale enum values still shown after char-by-char deletion back to '\\t': got %v in %s", labels, resp)
+		t.Fatalf("stale enum values still shown after char-by-char deletion back to '\\t': got %v in %s", labels, resp)
 	}
 	if !labels["format"] {
-		t.Fatalf("BUG 2: 'format' attribute not offered after char-by-char deletion back to '\\t': got %s", resp)
+		t.Fatalf("'format' attribute not offered after char-by-char deletion back to '\\t': got %s", resp)
 	}
 	if !labels["level"] {
-		t.Fatalf("BUG 2: 'level' attribute not offered after char-by-char deletion back to '\\t': got %s", resp)
+		t.Fatalf("'level' attribute not offered after char-by-char deletion back to '\\t': got %s", resp)
 	}
 }
 

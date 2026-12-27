@@ -26,20 +26,6 @@ prometheus.scrape "broken" {
   forward_to = [prometheus.remote_write.default.receiver]
 `
 
-const normalizeInput = `
-prometheus.scrape "main" {
-  targets = [{"__address__" = "localhost:9090"}]
-}
-
-prometheus.relabel {
-  rule {}
-}
-
-logging {
-  level = "info"
-}
-`
-
 const inlineEmptyNestedBlock = `
 otelcol.receiver.otlp "input" {
 	grpc {}

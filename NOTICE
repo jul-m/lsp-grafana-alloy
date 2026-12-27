@@ -1,0 +1,7 @@
+lsp-grafana-alloy
+Copyright 2026 Julien MEUGNIER
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The component documentation embedded in the language server comes from Grafana Alloy
+(https://github.com/grafana/alloy), licensed under the Apache License, Version 2.0.
