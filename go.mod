@@ -3,7 +3,7 @@ module github.com/jul-m/lsp-grafana-alloy
 go 1.27.5
 
 require (
-	github.com/grafana/alloy/syntax v0.1.3
+	github.com/grafana/alloy/syntax v0.1.4
 	github.com/tliron/glsp v0.2.2
 )
 
