@@ -24,6 +24,9 @@
      "enforce_sys_caps": {
       "type": "bool"
      },
+     "exceptions": {
+      "block": true
+     },
      "executable_name": {
       "type": "string"
      },
@@ -60,7 +63,13 @@
      "output": {
       "block": true
      },
+     "peer_metadata": {
+      "block": true
+     },
      "routes": {
+      "block": true
+     },
+     "rust": {
       "block": true
      },
      "stats": {
@@ -74,6 +83,9 @@
      }
     },
     "attributes": {
+     "extra_group_attributes": {
+      "type": "map(list(string))"
+     },
      "host_id": {
       "block": true
      },
@@ -99,9 +111,15 @@
      "rename_unresolved_hosts_outgoing": {
       "type": "string"
      },
+     "sanitize_sql_query_text": {
+      "type": "bool"
+     },
      "select": {
       "block": true,
       "repeatable": true
+     },
+     "sensitive_query_params": {
+      "block": true
      }
     },
     "attributes/host_id": {
@@ -146,6 +164,9 @@
      "meta_restrict_local_node": {
       "type": "bool"
      },
+     "meta_source_labels": {
+      "block": true
+     },
      "reconnect_initial_interval": {
       "type": "duration"
      },
@@ -153,6 +174,14 @@
       "type": "map(list(string))"
      },
      "service_name_template": {
+      "type": "string"
+     }
+    },
+    "attributes/kubernetes/meta_source_labels": {
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
       "type": "string"
      }
     },
@@ -176,6 +205,14 @@
       "type": "list(string)"
      },
      "include": {
+      "type": "list(string)"
+     }
+    },
+    "attributes/sensitive_query_params": {
+     "add": {
+      "type": "list(string)"
+     },
+     "remove": {
       "type": "list(string)"
      }
     },
@@ -249,6 +286,9 @@
      "poll_interval": {
       "type": "duration"
      },
+     "process_context_poll_interval": {
+      "type": "duration"
+     },
      "route_harvester_advanced": {
       "block": true
      },
@@ -271,6 +311,9 @@
      "cmd_args": {
       "type": "string"
      },
+     "container_name": {
+      "type": "string"
+     },
      "containers_only": {
       "type": "bool"
      },
@@ -286,6 +329,9 @@
      "languages": {
       "type": "string"
      },
+     "metrics": {
+      "block": true
+     },
      "name": {
       "type": "string"
      },
@@ -295,15 +341,36 @@
      "open_ports": {
       "type": "string"
      },
+     "routes": {
+      "block": true
+     },
      "sampler": {
       "block": true
+     },
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
+      "type": "string"
+     },
+     "target_pids": {
+      "type": "list(number)"
      }
     },
     "discovery/default_exclude_instrument/kubernetes": {
+     "container_name": {
+      "type": "string"
+     },
+     "cronjob_name": {
+      "type": "string"
+     },
      "daemonset_name": {
       "type": "string"
      },
      "deployment_name": {
+      "type": "string"
+     },
+     "job_name": {
       "type": "string"
      },
      "namespace": {
@@ -326,6 +393,19 @@
      },
      "statefulset_name": {
       "type": "string"
+     }
+    },
+    "discovery/default_exclude_instrument/metrics": {
+     "features": {
+      "type": "list(string)"
+     }
+    },
+    "discovery/default_exclude_instrument/routes": {
+     "incoming": {
+      "type": "list(string)"
+     },
+     "outgoing": {
+      "type": "list(string)"
      }
     },
     "discovery/default_exclude_instrument/sampler": {
@@ -340,6 +420,9 @@
      "cmd_args": {
       "type": "string"
      },
+     "container_name": {
+      "type": "string"
+     },
      "containers_only": {
       "type": "bool"
      },
@@ -355,6 +438,9 @@
      "languages": {
       "type": "string"
      },
+     "metrics": {
+      "block": true
+     },
      "name": {
       "type": "string"
      },
@@ -364,15 +450,36 @@
      "open_ports": {
       "type": "string"
      },
+     "routes": {
+      "block": true
+     },
      "sampler": {
       "block": true
+     },
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
+      "type": "string"
+     },
+     "target_pids": {
+      "type": "list(number)"
      }
     },
     "discovery/default_exclude_services/kubernetes": {
+     "container_name": {
+      "type": "string"
+     },
+     "cronjob_name": {
+      "type": "string"
+     },
      "daemonset_name": {
       "type": "string"
      },
      "deployment_name": {
+      "type": "string"
+     },
+     "job_name": {
       "type": "string"
      },
      "namespace": {
@@ -395,6 +502,19 @@
      },
      "statefulset_name": {
       "type": "string"
+     }
+    },
+    "discovery/default_exclude_services/metrics": {
+     "features": {
+      "type": "list(string)"
+     }
+    },
+    "discovery/default_exclude_services/routes": {
+     "incoming": {
+      "type": "list(string)"
+     },
+     "outgoing": {
+      "type": "list(string)"
      }
     },
     "discovery/default_exclude_services/sampler": {
@@ -409,6 +529,9 @@
      "cmd_args": {
       "type": "string"
      },
+     "container_name": {
+      "type": "string"
+     },
      "containers_only": {
       "type": "bool"
      },
@@ -424,6 +547,9 @@
      "languages": {
       "type": "string"
      },
+     "metrics": {
+      "block": true
+     },
      "name": {
       "type": "string"
      },
@@ -433,15 +559,36 @@
      "open_ports": {
       "type": "string"
      },
+     "routes": {
+      "block": true
+     },
      "sampler": {
       "block": true
+     },
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
+      "type": "string"
+     },
+     "target_pids": {
+      "type": "list(number)"
      }
     },
     "discovery/exclude_instrument/kubernetes": {
+     "container_name": {
+      "type": "string"
+     },
+     "cronjob_name": {
+      "type": "string"
+     },
      "daemonset_name": {
       "type": "string"
      },
      "deployment_name": {
+      "type": "string"
+     },
+     "job_name": {
       "type": "string"
      },
      "namespace": {
@@ -464,6 +611,19 @@
      },
      "statefulset_name": {
       "type": "string"
+     }
+    },
+    "discovery/exclude_instrument/metrics": {
+     "features": {
+      "type": "list(string)"
+     }
+    },
+    "discovery/exclude_instrument/routes": {
+     "incoming": {
+      "type": "list(string)"
+     },
+     "outgoing": {
+      "type": "list(string)"
      }
     },
     "discovery/exclude_instrument/sampler": {
@@ -478,6 +638,9 @@
      "cmd_args": {
       "type": "string"
      },
+     "container_name": {
+      "type": "string"
+     },
      "containers_only": {
       "type": "bool"
      },
@@ -493,6 +656,9 @@
      "languages": {
       "type": "string"
      },
+     "metrics": {
+      "block": true
+     },
      "name": {
       "type": "string"
      },
@@ -502,15 +668,36 @@
      "open_ports": {
       "type": "string"
      },
+     "routes": {
+      "block": true
+     },
      "sampler": {
       "block": true
+     },
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
+      "type": "string"
+     },
+     "target_pids": {
+      "type": "list(number)"
      }
     },
     "discovery/exclude_services/kubernetes": {
+     "container_name": {
+      "type": "string"
+     },
+     "cronjob_name": {
+      "type": "string"
+     },
      "daemonset_name": {
       "type": "string"
      },
      "deployment_name": {
+      "type": "string"
+     },
+     "job_name": {
       "type": "string"
      },
      "namespace": {
@@ -533,6 +720,19 @@
      },
      "statefulset_name": {
       "type": "string"
+     }
+    },
+    "discovery/exclude_services/metrics": {
+     "features": {
+      "type": "list(string)"
+     }
+    },
+    "discovery/exclude_services/routes": {
+     "incoming": {
+      "type": "list(string)"
+     },
+     "outgoing": {
+      "type": "list(string)"
      }
     },
     "discovery/exclude_services/sampler": {
@@ -547,6 +747,9 @@
      "cmd_args": {
       "type": "string"
      },
+     "container_name": {
+      "type": "string"
+     },
      "containers_only": {
       "type": "bool"
      },
@@ -562,6 +765,9 @@
      "languages": {
       "type": "string"
      },
+     "metrics": {
+      "block": true
+     },
      "name": {
       "type": "string"
      },
@@ -571,15 +777,36 @@
      "open_ports": {
       "type": "string"
      },
+     "routes": {
+      "block": true
+     },
      "sampler": {
       "block": true
+     },
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
+      "type": "string"
+     },
+     "target_pids": {
+      "type": "list(number)"
      }
     },
     "discovery/instrument/kubernetes": {
+     "container_name": {
+      "type": "string"
+     },
+     "cronjob_name": {
+      "type": "string"
+     },
      "daemonset_name": {
       "type": "string"
      },
      "deployment_name": {
+      "type": "string"
+     },
+     "job_name": {
       "type": "string"
      },
      "namespace": {
@@ -602,6 +829,19 @@
      },
      "statefulset_name": {
       "type": "string"
+     }
+    },
+    "discovery/instrument/metrics": {
+     "features": {
+      "type": "list(string)"
+     }
+    },
+    "discovery/instrument/routes": {
+     "incoming": {
+      "type": "list(string)"
+     },
+     "outgoing": {
+      "type": "list(string)"
      }
     },
     "discovery/instrument/sampler": {
@@ -621,6 +861,9 @@
      "cmd_args": {
       "type": "string"
      },
+     "container_name": {
+      "type": "string"
+     },
      "containers_only": {
       "type": "bool"
      },
@@ -636,6 +879,9 @@
      "languages": {
       "type": "string"
      },
+     "metrics": {
+      "block": true
+     },
      "name": {
       "type": "string"
      },
@@ -645,15 +891,36 @@
      "open_ports": {
       "type": "string"
      },
+     "routes": {
+      "block": true
+     },
      "sampler": {
       "block": true
+     },
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
+      "type": "string"
+     },
+     "target_pids": {
+      "type": "list(number)"
      }
     },
     "discovery/services/kubernetes": {
+     "container_name": {
+      "type": "string"
+     },
+     "cronjob_name": {
+      "type": "string"
+     },
      "daemonset_name": {
       "type": "string"
      },
      "deployment_name": {
+      "type": "string"
+     },
+     "job_name": {
       "type": "string"
      },
      "namespace": {
@@ -676,6 +943,19 @@
      },
      "statefulset_name": {
       "type": "string"
+     }
+    },
+    "discovery/services/metrics": {
+     "features": {
+      "type": "list(string)"
+     }
+    },
+    "discovery/services/routes": {
+     "incoming": {
+      "type": "list(string)"
+     },
+     "outgoing": {
+      "type": "list(string)"
      }
     },
     "discovery/services/sampler": {
@@ -690,6 +970,9 @@
      "cmd_args": {
       "type": "string"
      },
+     "container_name": {
+      "type": "string"
+     },
      "containers_only": {
       "type": "bool"
      },
@@ -705,6 +988,9 @@
      "languages": {
       "type": "string"
      },
+     "metrics": {
+      "block": true
+     },
      "name": {
       "type": "string"
      },
@@ -714,18 +1000,39 @@
      "open_ports": {
       "type": "string"
      },
+     "routes": {
+      "block": true
+     },
      "sampler": {
       "block": true
      },
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
+      "type": "string"
+     },
      "socket_apps": {
       "block": true
+     },
+     "target_pids": {
+      "type": "list(number)"
      }
     },
     "discovery/survey/kubernetes": {
+     "container_name": {
+      "type": "string"
+     },
+     "cronjob_name": {
+      "type": "string"
+     },
      "daemonset_name": {
       "type": "string"
      },
      "deployment_name": {
+      "type": "string"
+     },
+     "job_name": {
       "type": "string"
      },
      "namespace": {
@@ -748,6 +1055,19 @@
      },
      "statefulset_name": {
       "type": "string"
+     }
+    },
+    "discovery/survey/metrics": {
+     "features": {
+      "type": "list(string)"
+     }
+    },
+    "discovery/survey/routes": {
+     "incoming": {
+      "type": "list(string)"
+     },
+     "outgoing": {
+      "type": "list(string)"
      }
     },
     "discovery/survey/sampler": {
@@ -829,9 +1149,6 @@
      "kafka_topic_uuid_cache_size": {
       "type": "number"
      },
-     "log_enricher": {
-      "block": true
-     },
      "maps_config": {
       "block": true
      },
@@ -879,6 +1196,9 @@
      }
     },
     "ebpf/buffer_sizes": {
+     "aerospike": {
+      "type": "number"
+     },
      "http": {
       "type": "number"
      },
@@ -896,99 +1216,6 @@
      },
      "tcp": {
       "type": "number"
-     }
-    },
-    "ebpf/log_enricher": {
-     "async_writer_channel_len": {
-      "type": "number"
-     },
-     "async_writer_workers": {
-      "type": "number"
-     },
-     "cache_size": {
-      "type": "number"
-     },
-     "cache_ttl": {
-      "type": "duration"
-     },
-     "services": {
-      "block": true,
-      "repeatable": true
-     }
-    },
-    "ebpf/log_enricher/services": {
-     "service": {
-      "block": true,
-      "repeatable": true
-     }
-    },
-    "ebpf/log_enricher/services/service": {
-     "cmd_args": {
-      "type": "string"
-     },
-     "containers_only": {
-      "type": "bool"
-     },
-     "exe_path": {
-      "type": "string"
-     },
-     "exports": {
-      "type": "list(string)"
-     },
-     "kubernetes": {
-      "block": true
-     },
-     "languages": {
-      "type": "string"
-     },
-     "name": {
-      "type": "string"
-     },
-     "namespace": {
-      "type": "string"
-     },
-     "open_ports": {
-      "type": "string"
-     },
-     "sampler": {
-      "block": true
-     }
-    },
-    "ebpf/log_enricher/services/service/kubernetes": {
-     "daemonset_name": {
-      "type": "string"
-     },
-     "deployment_name": {
-      "type": "string"
-     },
-     "namespace": {
-      "type": "string"
-     },
-     "owner_name": {
-      "type": "string"
-     },
-     "pod_annotations": {
-      "type": "map(string)"
-     },
-     "pod_labels": {
-      "type": "map(string)"
-     },
-     "pod_name": {
-      "type": "string"
-     },
-     "replicaset_name": {
-      "type": "string"
-     },
-     "statefulset_name": {
-      "type": "string"
-     }
-    },
-    "ebpf/log_enricher/services/service/sampler": {
-     "arg": {
-      "type": "string"
-     },
-     "name": {
-      "type": "string"
      }
     },
     "ebpf/maps_config": {
@@ -1009,6 +1236,9 @@
       "block": true
      },
      "bedrock": {
+      "block": true
+     },
+     "cohere": {
       "block": true
      },
      "elasticsearch": {
@@ -1032,7 +1262,13 @@
      "mcp": {
       "block": true
      },
+     "ollama": {
+      "block": true
+     },
      "openai": {
+      "block": true
+     },
+     "openai_compatible": {
       "block": true
      },
      "qwen": {
@@ -1059,6 +1295,11 @@
      }
     },
     "ebpf/payload_extraction/http/bedrock": {
+     "enabled": {
+      "type": "bool"
+     }
+    },
+    "ebpf/payload_extraction/http/cohere": {
      "enabled": {
       "type": "bool"
      }
@@ -1108,6 +1349,9 @@
      "match": {
       "block": true
      },
+     "obfuscation_string": {
+      "type": "string"
+     },
      "scope": {
       "type": "string"
      },
@@ -1128,8 +1372,31 @@
      "patterns": {
       "type": "list(string)"
      },
+     "response_status_code": {
+      "block": true
+     },
      "url_path_patterns": {
       "type": "list(string)"
+     }
+    },
+    "ebpf/payload_extraction/http/enrichment/rules/match/response_status_code": {
+     "equals": {
+      "type": "number"
+     },
+     "greater_equals": {
+      "type": "number"
+     },
+     "greater_than": {
+      "type": "number"
+     },
+     "less_equals": {
+      "type": "number"
+     },
+     "less_than": {
+      "type": "number"
+     },
+     "not_equals": {
+      "type": "number"
      }
     },
     "ebpf/payload_extraction/http/gemini": {
@@ -1152,9 +1419,35 @@
       "type": "bool"
      }
     },
+    "ebpf/payload_extraction/http/ollama": {
+     "enabled": {
+      "type": "bool"
+     }
+    },
     "ebpf/payload_extraction/http/openai": {
      "enabled": {
       "type": "bool"
+     }
+    },
+    "ebpf/payload_extraction/http/openai_compatible": {
+     "enabled": {
+      "type": "bool"
+     },
+     "gateways": {
+      "block": true,
+      "repeatable": true
+     }
+    },
+    "ebpf/payload_extraction/http/openai_compatible/gateways": {
+     "host": {
+      "type": "string",
+      "required": true
+     },
+     "port": {
+      "type": "number"
+     },
+     "provider": {
+      "type": "string"
      }
     },
     "ebpf/payload_extraction/http/qwen": {
@@ -1188,12 +1481,40 @@
       "type": "number"
      }
     },
+    "exceptions": {
+     "enabled": {
+      "type": "bool"
+     },
+     "go": {
+      "block": true
+     },
+     "python": {
+      "block": true
+     }
+    },
+    "exceptions/go": {
+     "formatted_errors": {
+      "type": "bool"
+     },
+     "panics": {
+      "type": "bool"
+     }
+    },
+    "exceptions/python": {
+     "enabled": {
+      "type": "bool"
+     }
+    },
     "filters": {
      "application": {
       "block": true,
       "repeatable": true
      },
      "network": {
+      "block": true,
+      "repeatable": true
+     },
+     "stats": {
       "block": true,
       "repeatable": true
      }
@@ -1229,6 +1550,36 @@
      }
     },
     "filters/network": {
+     "attr": {
+      "type": "string",
+      "required": true
+     },
+     "equals": {
+      "type": "number"
+     },
+     "greater_equals": {
+      "type": "number"
+     },
+     "greater_than": {
+      "type": "number"
+     },
+     "less_equals": {
+      "type": "number"
+     },
+     "less_than": {
+      "type": "number"
+     },
+     "match": {
+      "type": "string"
+     },
+     "not_equals": {
+      "type": "number"
+     },
+     "not_match": {
+      "type": "string"
+     }
+    },
+    "filters/stats": {
      "attr": {
       "type": "string",
       "required": true
@@ -1302,6 +1653,9 @@
      "cmd_args": {
       "type": "string"
      },
+     "container_name": {
+      "type": "string"
+     },
      "containers_only": {
       "type": "bool"
      },
@@ -1317,6 +1671,9 @@
      "languages": {
       "type": "string"
      },
+     "metrics": {
+      "block": true
+     },
      "name": {
       "type": "string"
      },
@@ -1326,15 +1683,36 @@
      "open_ports": {
       "type": "string"
      },
+     "routes": {
+      "block": true
+     },
      "sampler": {
       "block": true
+     },
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
+      "type": "string"
+     },
+     "target_pids": {
+      "type": "list(number)"
      }
     },
     "injector/exclude_instrument/kubernetes": {
+     "container_name": {
+      "type": "string"
+     },
+     "cronjob_name": {
+      "type": "string"
+     },
      "daemonset_name": {
       "type": "string"
      },
      "deployment_name": {
+      "type": "string"
+     },
+     "job_name": {
       "type": "string"
      },
      "namespace": {
@@ -1357,6 +1735,19 @@
      },
      "statefulset_name": {
       "type": "string"
+     }
+    },
+    "injector/exclude_instrument/metrics": {
+     "features": {
+      "type": "list(string)"
+     }
+    },
+    "injector/exclude_instrument/routes": {
+     "incoming": {
+      "type": "list(string)"
+     },
+     "outgoing": {
+      "type": "list(string)"
      }
     },
     "injector/exclude_instrument/sampler": {
@@ -1371,6 +1762,9 @@
      "cmd_args": {
       "type": "string"
      },
+     "container_name": {
+      "type": "string"
+     },
      "containers_only": {
       "type": "bool"
      },
@@ -1386,6 +1780,9 @@
      "languages": {
       "type": "string"
      },
+     "metrics": {
+      "block": true
+     },
      "name": {
       "type": "string"
      },
@@ -1395,15 +1792,36 @@
      "open_ports": {
       "type": "string"
      },
+     "routes": {
+      "block": true
+     },
      "sampler": {
       "block": true
+     },
+     "service_name": {
+      "type": "string"
+     },
+     "service_namespace": {
+      "type": "string"
+     },
+     "target_pids": {
+      "type": "list(number)"
      }
     },
     "injector/instrument/kubernetes": {
+     "container_name": {
+      "type": "string"
+     },
+     "cronjob_name": {
+      "type": "string"
+     },
      "daemonset_name": {
       "type": "string"
      },
      "deployment_name": {
+      "type": "string"
+     },
+     "job_name": {
       "type": "string"
      },
      "namespace": {
@@ -1426,6 +1844,19 @@
      },
      "statefulset_name": {
       "type": "string"
+     }
+    },
+    "injector/instrument/metrics": {
+     "features": {
+      "type": "list(string)"
+     }
+    },
+    "injector/instrument/routes": {
+     "incoming": {
+      "type": "list(string)"
+     },
+     "outgoing": {
+      "type": "list(string)"
      }
     },
     "injector/instrument/sampler": {
@@ -1475,11 +1906,22 @@
      }
     },
     "internal_metrics": {
+     "avoided_services": {
+      "block": true
+     },
      "bpf_metric_scrape_interval": {
       "type": "duration"
      },
      "exporter": {
       "type": "string"
+     }
+    },
+    "internal_metrics/avoided_services": {
+     "disabled": {
+      "type": "bool"
+     },
+     "limit": {
+      "type": "number"
      }
     },
     "javaagent": {
@@ -1511,6 +1953,9 @@
      "buckets": {
       "block": true
      },
+     "disable_build_info": {
+      "type": "bool"
+     },
      "exemplar_filter": {
       "type": "string"
      },
@@ -1531,6 +1976,9 @@
      },
      "network": {
       "block": true
+     },
+     "service_cache_size": {
+      "type": "number"
      },
      "ttl": {
       "type": "duration"
@@ -1726,6 +2174,9 @@
     "nodejs": {
      "enabled": {
       "type": "bool"
+     },
+     "manual_spans": {
+      "type": "bool"
      }
     },
     "output": {
@@ -1737,6 +2188,81 @@
      },
      "traces": {
       "type": "list(object)"
+     }
+    },
+    "peer_metadata": {
+     "cache_ttl": {
+      "type": "duration"
+     },
+     "caller_ttl": {
+      "type": "duration"
+     },
+     "central": {
+      "block": true
+     },
+     "enabled": {
+      "type": "bool"
+     },
+     "listen_address": {
+      "type": "string"
+     },
+     "max_cache_bytes": {
+      "type": "number"
+     },
+     "max_caller_entries": {
+      "type": "number"
+     },
+     "max_concurrent": {
+      "type": "number"
+     },
+     "max_peers": {
+      "type": "number"
+     },
+     "max_response_bytes": {
+      "type": "number"
+     },
+     "mode": {
+      "type": "string"
+     },
+     "peer_cidrs": {
+      "type": "list(string)"
+     },
+     "port": {
+      "type": "number"
+     },
+     "refresh_interval": {
+      "type": "duration"
+     },
+     "request_timeout": {
+      "type": "duration"
+     },
+     "tls": {
+      "block": true
+     },
+     "token": {
+      "type": "secret"
+     }
+    },
+    "peer_metadata/central": {
+     "address": {
+      "type": "string"
+     }
+    },
+    "peer_metadata/tls": {
+     "ca_file": {
+      "type": "string"
+     },
+     "cert_file": {
+      "type": "string"
+     },
+     "enabled": {
+      "type": "bool"
+     },
+     "key_file": {
+      "type": "string"
+     },
+     "server_name": {
+      "type": "string"
      }
     },
     "routes": {
@@ -1757,6 +2283,11 @@
      },
      "wildcard_char": {
       "type": "string"
+     }
+    },
+    "rust": {
+     "enabled": {
+      "type": "bool"
      }
     },
     "stats": {
@@ -2031,6 +2562,9 @@
      },
      "initial_lookback": {
       "type": "duration"
+     },
+     "log_explain_warnings": {
+      "type": "bool"
      },
      "per_collect_ratio": {
       "type": "number"
@@ -2402,6 +2936,9 @@
     "explain_plans": {
      "collect_interval": {
       "type": "duration"
+     },
+     "log_verbose_plans": {
+      "type": "bool"
      },
      "per_collect_ratio": {
       "type": "number"
@@ -7244,6 +7781,9 @@
      "api_key": {
       "type": "secret"
      },
+     "cors_allowed_headers": {
+      "type": "list(string)"
+     },
      "cors_allowed_origins": {
       "type": "list(string)"
      },
@@ -10093,6 +10633,9 @@
      },
      "labels": {
       "type": "map(string)"
+     },
+     "rack_id": {
+      "type": "string"
      },
      "relabel_rules": {},
      "topics": {
@@ -13403,6 +13946,205 @@
      },
      "unique_key_func_name": {
       "type": "string"
+     }
+    },
+    "sending_queue": {
+     "batch": {
+      "block": true
+     },
+     "block_on_overflow": {
+      "type": "bool"
+     },
+     "enabled": {
+      "type": "bool"
+     },
+     "num_consumers": {
+      "type": "number"
+     },
+     "queue_size": {
+      "type": "number"
+     },
+     "sizer": {
+      "type": "string"
+     },
+     "storage": {},
+     "wait_for_result": {
+      "type": "bool"
+     }
+    },
+    "sending_queue/batch": {
+     "flush_timeout": {
+      "type": "duration"
+     },
+     "max_size": {
+      "type": "number"
+     },
+     "min_size": {
+      "type": "number"
+     },
+     "partition": {
+      "block": true
+     },
+     "sizer": {
+      "type": "string"
+     }
+    },
+    "sending_queue/batch/partition": {
+     "cache_size": {
+      "type": "number"
+     },
+     "idle_timeout": {
+      "type": "duration"
+     },
+     "metadata_keys": {
+      "type": "list(string)"
+     }
+    }
+   },
+   "exports": {
+    "input": {
+     "required": true
+    }
+   }
+  },
+  "otelcol.exporter.azureblob": {
+   "scopes": {
+    "": {
+     "append_blob": {
+      "block": true
+     },
+     "auth": {
+      "required": true,
+      "block": true
+     },
+     "blob_name_format": {
+      "block": true
+     },
+     "compression": {
+      "type": "string"
+     },
+     "container": {
+      "block": true
+     },
+     "debug_metrics": {
+      "block": true
+     },
+     "format": {
+      "type": "string"
+     },
+     "retry_on_failure": {
+      "block": true
+     },
+     "sending_queue": {
+      "block": true
+     },
+     "timeout": {
+      "type": "duration"
+     },
+     "url": {
+      "type": "string"
+     }
+    },
+    "append_blob": {
+     "enabled": {
+      "type": "bool"
+     },
+     "separator": {
+      "type": "string"
+     }
+    },
+    "auth": {
+     "client_id": {
+      "type": "string"
+     },
+     "client_secret": {
+      "type": "secret"
+     },
+     "connection_string": {
+      "type": "secret"
+     },
+     "federated_token_file": {
+      "type": "string"
+     },
+     "tenant_id": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     }
+    },
+    "blob_name_format": {
+     "logs_format": {
+      "type": "string"
+     },
+     "metrics_format": {
+      "type": "string"
+     },
+     "params": {
+      "type": "map(string)"
+     },
+     "serial_num_before_extension": {
+      "type": "bool"
+     },
+     "serial_num_enabled": {
+      "type": "bool"
+     },
+     "serial_num_range": {
+      "type": "number"
+     },
+     "template_enabled": {
+      "type": "bool"
+     },
+     "time_parser_enabled": {
+      "type": "bool"
+     },
+     "time_parser_ranges": {
+      "type": "list(string)"
+     },
+     "timezone": {
+      "type": "string"
+     },
+     "traces_format": {
+      "type": "string"
+     }
+    },
+    "container": {
+     "logs": {
+      "type": "string"
+     },
+     "metrics": {
+      "type": "string"
+     },
+     "traces": {
+      "type": "string"
+     }
+    },
+    "debug_metrics": {
+     "disable_high_cardinality_metrics": {
+      "type": "bool"
+     },
+     "level": {
+      "type": "string"
+     }
+    },
+    "retry_on_failure": {
+     "enabled": {
+      "type": "bool"
+     },
+     "initial_interval": {
+      "type": "duration"
+     },
+     "max_elapsed_time": {
+      "type": "duration"
+     },
+     "max_interval": {
+      "type": "duration"
+     },
+     "multiplier": {
+      "type": "number"
+     },
+     "randomization_factor": {
+      "type": "number"
      }
     },
     "sending_queue": {
@@ -22681,6 +23423,9 @@
       "type": "string",
       "required": true
      },
+     "max_connections": {
+      "type": "number"
+     },
      "output": {
       "required": true,
       "block": true
@@ -23750,8 +24495,14 @@
   "otelcol.receiver.loki": {
    "scopes": {
     "": {
+     "labels_as_resource_attributes": {
+      "type": "bool"
+     },
      "output": {
       "required": true,
+      "block": true
+     },
+     "retry_on_failure": {
       "block": true
      }
     },
@@ -23764,6 +24515,20 @@
      },
      "traces": {
       "type": "list(object)"
+     }
+    },
+    "retry_on_failure": {
+     "enabled": {
+      "type": "bool"
+     },
+     "initial_interval": {
+      "type": "duration"
+     },
+     "max_elapsed_time": {
+      "type": "duration"
+     },
+     "max_interval": {
+      "type": "duration"
      }
     }
    },
@@ -31080,11 +31845,8 @@
      "labels_to_copy": {
       "type": "list(string)"
      },
-     "profiles_match_label": {
-      "type": "string"
-     },
-     "target_match_label": {
-      "type": "string",
+     "target_to_profile_match": {
+      "type": "map(string)",
       "required": true
      },
      "targets": {
