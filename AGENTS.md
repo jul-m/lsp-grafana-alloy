@@ -39,6 +39,7 @@ These root artifacts are build products, not source files.
 	- `analysis.go`: staged analysis pipeline.
 	- `schema.go` and `schema_generated.go`: semantic schema abstraction over generated registry data.
 	- `registry_catalog.go`: generated/manual catalog adaptation and lookup helpers.
+	- `modules.go`: `declare` and `import.*` scopes (`ModuleContext`). The file is the root scope, each `declare` body a child scope inheriting from its parent; use `SchemaAt` / `ModuleContext.At` to resolve names at a position. Only `import.file` is loaded; other or unresolved imports are accepted without checks.
 	- `semantic_common.go`: canonical scope/path helpers (`ScopeForPath`, `PathKey`) and semantic tree traversal.
 	- `semantic_structure_stage.go`: structure validation, duplicates, required attrs/blocks.
 	- `semantic_type_stage.go`: type checking, enum validation, function argument checking.
@@ -49,13 +50,14 @@ These root artifacts are build products, not source files.
 - `src/internal/lsp/`: thin protocol adapter.
 	- `handler.go`: protocol registration and server capabilities.
 	- `store.go`: open document cache containing text, parser file, and staged analysis.
-	- `sync.go`: open/change/close handling and defensive range-change application.
+	- `sync.go`: open/change/close/watched-file handling, refresh of documents importing a changed module, and defensive range-change application.
+	- `custom_components.go`: hover, definition and completion content for custom components.
 	- `completion.go`, `navigation.go`, `codeaction.go`, `diagnostics.go`, `symbols.go`, `codelens.go`, `formatting.go`: feature adapters.
 	- `duplicate_resolution.go`: completion-only declaration-presence filtering; no semantic duplicate diagnosis logic should live here.
 	- `wasm_endpoint.go`: JSON-RPC adapter used by the WASM bridge.
 	- `ide_config.go`: client-specific command wiring; only lightweight IDE presentation logic belongs here.
 - `src/registry/alloy_generated.go`: generated registry metadata consumed by parser-side schema adapters.
-- `src/registry/alloy_custom.go`: manual registry overrides for gaps in upstream docs.
+- `src/registry/alloy_custom.go` and `alloy_custom_attr.go`: manual registry overrides for gaps in upstream docs.
 - `src/registry/alloy_custom_handling.go`: declarative nested-block scope exceptions consumed by parser-side scope resolution.
 - `src/registry/types.go`: shared registry value types used by generated + parser code.
 - `examples/`: Alloy fixtures and repro configs.
@@ -95,7 +97,8 @@ Regenerate when:
 - Anything semantic changed and the extension repo must see it: `make wasm`, then in `ide-plugins/vscode-grafana-alloy-lsp/` run `npm run update:wasm -- ../..`.
 
 ## Validation Commands
-- `make test`: runs Go tests under `./src/internal/...`.
+- `make test`: runs all Go tests.
+- `make check`: gofmt, `go vet` (native and WASM) and `go mod tidy` checks, as in CI.
 - `make generate`: regenerates registry metadata from `submodules/alloy`.
 - `make build`: builds the native stdio server.
 - `make wasm`: builds `lsp-parser.wasm` and refreshes `wasm_exec.js`.
@@ -110,7 +113,7 @@ Recommended validation routes:
 - Release-style verification of backend artifacts: `make all`.
 
 ## Test Surfaces
-- `src/internal/parser/parser_test.go`: parser black-box tests.
+- `src/internal/parser/tests/*.go`: parser black-box tests.
 - `src/internal/lsp/tests/*.go`: black-box and moved LSP tests that exercise public handler/WASM APIs from a sibling package.
 - `examples/`: reusable fixture inputs.
 

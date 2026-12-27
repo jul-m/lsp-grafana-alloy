@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Format, vet and module checks
+        run: make check
+      - name: Tests
+        run: make test
+      - name: Native builds for every platform, and WebAssembly
+        run: make cross wasm
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./src/...
+
+  registry:
+    name: Generated registry is up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: make generate
+      - run: git diff --exit-code -- src/registry/alloy_generated.go
+
+  vscode:
+    name: VS Code extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ide-plugins/vscode-grafana-alloy-lsp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ide-plugins/vscode-grafana-alloy-lsp/package-lock.json
+      - run: npm ci
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev
+      - run: npm run build
+      - run: npm run verify
+      - name: Tests in VS Code
+        run: xvfb-run -a node ./dist/test/runTest.js
+      - name: Package
+        run: npx vsce package --out vscode-grafana-alloy-lsp.vsix
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: ide-plugins/vscode-grafana-alloy-lsp/vscode-grafana-alloy-lsp.vsix
+          retention-days: 14
