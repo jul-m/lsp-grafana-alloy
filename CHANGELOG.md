@@ -27,6 +27,9 @@ The language server and the VS Code extension share one version number. This pro
 ### Fixed
 
 - The native server builds on Windows again.
+- Repeatable blocks added in recent Alloy versions, such as `filter` in `discovery.aws`, are no longer reported
+  as duplicates.
+- The registry generator builds from a fresh clone.
 - `stage.truncate` accepts its `rule` blocks.
 - Variadic functions such as `file.path_join` accept several arguments.
 - File URIs with escaped characters or a Windows drive letter resolve to the right path.

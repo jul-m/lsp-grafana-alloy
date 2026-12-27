@@ -8,7 +8,7 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -s -w -X github.com/jul-m/lsp-grafana-alloy/src/internal/lsp.Version=$(patsubst v%,%,$(VERSION))
 TARGETS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
-.PHONY: all build cross wasm test check clean generate submodule-init submodule-update
+.PHONY: all build cross wasm test check clean generate generate-full submodule-init submodule-update
 
 all: build wasm
 
@@ -44,6 +44,10 @@ check:
 
 generate:
 	go run ./src/cmd/generate-alloy-registry -repo $(ALLOY_REPO) -out ./src/registry/alloy_generated.go
+
+# Also refreshes repeatability_cache.json, which requires compiling Alloy (several minutes).
+generate-full:
+	ALLOY_REPEATABILITY_FORCE_REBUILD=1 $(MAKE) generate
 
 submodule-init:
 	git submodule update --init --recursive

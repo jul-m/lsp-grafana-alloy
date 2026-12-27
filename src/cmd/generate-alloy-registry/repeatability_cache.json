@@ -1,0 +1,1163 @@
+{
+  "components": {
+    "beyla.ebpf": {
+      "attributes": false,
+      "attributes/host_id": false,
+      "attributes/instance_id": false,
+      "attributes/kubernetes": false,
+      "attributes/metadata_retry": false,
+      "attributes/select": true,
+      "cloud_metadata": false,
+      "cloud_metadata/route53": false,
+      "discovery": false,
+      "discovery/default_exclude_instrument": true,
+      "discovery/default_exclude_instrument/kubernetes": false,
+      "discovery/default_exclude_instrument/sampler": false,
+      "discovery/default_exclude_services": true,
+      "discovery/default_exclude_services/kubernetes": false,
+      "discovery/default_exclude_services/sampler": false,
+      "discovery/exclude_instrument": true,
+      "discovery/exclude_instrument/kubernetes": false,
+      "discovery/exclude_instrument/sampler": false,
+      "discovery/exclude_services": true,
+      "discovery/exclude_services/kubernetes": false,
+      "discovery/exclude_services/sampler": false,
+      "discovery/instrument": true,
+      "discovery/instrument/kubernetes": false,
+      "discovery/instrument/sampler": false,
+      "discovery/route_harvester_advanced": false,
+      "discovery/services": true,
+      "discovery/services/kubernetes": false,
+      "discovery/services/sampler": false,
+      "discovery/survey": true,
+      "discovery/survey/socket_apps": false,
+      "dotnet_runtime_metrics": false,
+      "ebpf": false,
+      "ebpf/buffer_sizes": false,
+      "ebpf/log_enricher": false,
+      "ebpf/log_enricher/services": true,
+      "ebpf/log_enricher/services/service": true,
+      "ebpf/log_enricher/services/service/kubernetes": false,
+      "ebpf/log_enricher/services/service/sampler": false,
+      "ebpf/maps_config": false,
+      "ebpf/payload_extraction": false,
+      "ebpf/payload_extraction/http": false,
+      "ebpf/payload_extraction/http/anthropic": false,
+      "ebpf/payload_extraction/http/aws": false,
+      "ebpf/payload_extraction/http/bedrock": false,
+      "ebpf/payload_extraction/http/elasticsearch": false,
+      "ebpf/payload_extraction/http/embedding": false,
+      "ebpf/payload_extraction/http/enrichment": false,
+      "ebpf/payload_extraction/http/enrichment/policy": false,
+      "ebpf/payload_extraction/http/enrichment/policy/default_action": false,
+      "ebpf/payload_extraction/http/enrichment/rules": true,
+      "ebpf/payload_extraction/http/enrichment/rules/match": false,
+      "ebpf/payload_extraction/http/gemini": false,
+      "ebpf/payload_extraction/http/graphql": false,
+      "ebpf/payload_extraction/http/jsonrpc": false,
+      "ebpf/payload_extraction/http/mcp": false,
+      "ebpf/payload_extraction/http/openai": false,
+      "ebpf/payload_extraction/http/qwen": false,
+      "ebpf/payload_extraction/http/rerank": false,
+      "ebpf/payload_extraction/http/retrieval": false,
+      "ebpf/payload_extraction/http/sqlpp": false,
+      "ebpf/redis_db_cache": false,
+      "filters": false,
+      "filters/application": true,
+      "filters/network": true,
+      "injector": false,
+      "injector/exclude_instrument": true,
+      "injector/exclude_instrument/kubernetes": false,
+      "injector/exclude_instrument/sampler": false,
+      "injector/instrument": true,
+      "injector/instrument/kubernetes": false,
+      "injector/instrument/sampler": false,
+      "injector/otel_exported_signals": false,
+      "injector/resources": false,
+      "injector/trace_sampler": false,
+      "injector/webhook": false,
+      "internal_metrics": false,
+      "javaagent": false,
+      "jvm_runtime_metrics": false,
+      "metrics": false,
+      "metrics/buckets": false,
+      "metrics/native_histogram": false,
+      "metrics/network": false,
+      "metrics/network/geo_ip": false,
+      "metrics/network/geo_ip/ipinfo": false,
+      "metrics/network/geo_ip/maxmind": false,
+      "metrics/network/reverse_dns": false,
+      "name_resolver": false,
+      "name_resolver/azure": false,
+      "name_resolver/ecs": false,
+      "name_resolver/gce": false,
+      "nodejs": false,
+      "output": false,
+      "routes": false,
+      "stats": false,
+      "stats/geo_ip": false,
+      "stats/geo_ip/ipinfo": false,
+      "stats/geo_ip/maxmind": false,
+      "stats/reverse_dns": false,
+      "traces": false,
+      "traces/sampler": false
+    },
+    "database_observability.mysql": {
+      "cloud_provider": false,
+      "cloud_provider/aws": false,
+      "cloud_provider/azure": false,
+      "cloud_provider/gcp": false,
+      "clustering": false,
+      "database_instance": true,
+      "database_instance/cloud_provider": false,
+      "database_instance/cloud_provider/aws": false,
+      "database_instance/cloud_provider/azure": false,
+      "database_instance/cloud_provider/gcp": false,
+      "database_instance/rule": true,
+      "explain_plans": false,
+      "health_check": false,
+      "locks": false,
+      "prometheus_exporter": false,
+      "prometheus_exporter/heartbeat": false,
+      "prometheus_exporter/info_schema.processlist": false,
+      "prometheus_exporter/info_schema.tables": false,
+      "prometheus_exporter/mysql.user": false,
+      "prometheus_exporter/perf_schema.eventsstatements": false,
+      "prometheus_exporter/perf_schema.file_instances": false,
+      "prometheus_exporter/perf_schema.memory_events": false,
+      "query_details": false,
+      "query_samples": false,
+      "schema_details": false,
+      "setup_actors": false,
+      "setup_consumers": false
+    },
+    "database_observability.postgres": {
+      "cloud_provider": false,
+      "cloud_provider/aws": false,
+      "cloud_provider/azure": false,
+      "cloud_provider/gcp": false,
+      "clustering": false,
+      "database_instance": true,
+      "database_instance/cloud_provider": false,
+      "database_instance/cloud_provider/aws": false,
+      "database_instance/cloud_provider/azure": false,
+      "database_instance/cloud_provider/gcp": false,
+      "database_instance/rule": true,
+      "explain_plans": false,
+      "health_check": false,
+      "logs": false,
+      "prometheus_exporter": false,
+      "prometheus_exporter/autodiscovery": false,
+      "prometheus_exporter/stat_statements": false,
+      "query_details": false,
+      "query_samples": false,
+      "schema_details": false
+    },
+    "database_observability.sql_server": {
+      "cloud_provider": false,
+      "cloud_provider/aws": false,
+      "cloud_provider/azure": false,
+      "cloud_provider/gcp": false,
+      "clustering": false,
+      "database_instance": true,
+      "database_instance/cloud_provider": false,
+      "database_instance/cloud_provider/aws": false,
+      "database_instance/cloud_provider/azure": false,
+      "database_instance/cloud_provider/gcp": false,
+      "database_instance/rule": true,
+      "explain_plans": false,
+      "health_check": false,
+      "query_details": false,
+      "query_metrics": false,
+      "query_samples": false,
+      "schema_details": false,
+      "server_configuration": false
+    },
+    "discovery.aws": {
+      "filter": true
+    },
+    "discovery.azure": {
+      "managed_identity": false,
+      "oauth": false,
+      "sdk_auth": false,
+      "tls_config": false,
+      "workload_identity": false
+    },
+    "discovery.consulagent": {
+      "tls_config": false
+    },
+    "discovery.docker": {
+      "filter": true
+    },
+    "discovery.dockerswarm": {
+      "filter": true
+    },
+    "discovery.ec2": {
+      "filter": true
+    },
+    "discovery.kubernetes": {
+      "attach_metadata": false,
+      "namespaces": false,
+      "selectors": true
+    },
+    "discovery.openstack": {
+      "tls_config": false
+    },
+    "discovery.process": {
+      "discover_config": false
+    },
+    "discovery.relabel": {
+      "rule": true
+    },
+    "discovery.scaleway": {
+      "tls_config": false
+    },
+    "discovery.triton": {
+      "tls_config": false
+    },
+    "discovery.uyuni": {
+      "tls_config": false
+    },
+    "faro.receiver": {
+      "output": false,
+      "server": false,
+      "server/rate_limiting": false,
+      "sourcemaps": false,
+      "sourcemaps/cache": false,
+      "sourcemaps/location": true
+    },
+    "loki.process": {
+      "stage.cri": true,
+      "stage.decolorize": true,
+      "stage.docker": true,
+      "stage.drop": true,
+      "stage.eventlogmessage": true,
+      "stage.geoip": true,
+      "stage.json": true,
+      "stage.label_drop": true,
+      "stage.label_keep": true,
+      "stage.labels": true,
+      "stage.limit": true,
+      "stage.logfmt": true,
+      "stage.luhn": true,
+      "stage.match": true,
+      "stage.match/stage.cri": true,
+      "stage.match/stage.decolorize": true,
+      "stage.match/stage.docker": true,
+      "stage.match/stage.drop": true,
+      "stage.match/stage.eventlogmessage": true,
+      "stage.match/stage.geoip": true,
+      "stage.match/stage.json": true,
+      "stage.match/stage.label_drop": true,
+      "stage.match/stage.label_keep": true,
+      "stage.match/stage.labels": true,
+      "stage.match/stage.limit": true,
+      "stage.match/stage.logfmt": true,
+      "stage.match/stage.luhn": true,
+      "stage.match/stage.match": true,
+      "stage.match/stage.metrics": true,
+      "stage.match/stage.metrics/metric.counter": true,
+      "stage.match/stage.metrics/metric.gauge": true,
+      "stage.match/stage.metrics/metric.histogram": true,
+      "stage.match/stage.multiline": true,
+      "stage.match/stage.output": true,
+      "stage.match/stage.pack": true,
+      "stage.match/stage.pattern": true,
+      "stage.match/stage.regex": true,
+      "stage.match/stage.replace": true,
+      "stage.match/stage.sampling": true,
+      "stage.match/stage.split_json": true,
+      "stage.match/stage.static_labels": true,
+      "stage.match/stage.structured_metadata": true,
+      "stage.match/stage.structured_metadata_drop": true,
+      "stage.match/stage.template": true,
+      "stage.match/stage.tenant": true,
+      "stage.match/stage.timestamp": true,
+      "stage.match/stage.truncate": true,
+      "stage.match/stage.truncate/rule": true,
+      "stage.match/stage.windowsevent": true,
+      "stage.metrics": true,
+      "stage.metrics/metric.counter": true,
+      "stage.metrics/metric.gauge": true,
+      "stage.metrics/metric.histogram": true,
+      "stage.multiline": true,
+      "stage.output": true,
+      "stage.pack": true,
+      "stage.pattern": true,
+      "stage.regex": true,
+      "stage.replace": true,
+      "stage.sampling": true,
+      "stage.split_json": true,
+      "stage.static_labels": true,
+      "stage.structured_metadata": true,
+      "stage.structured_metadata_drop": true,
+      "stage.template": true,
+      "stage.tenant": true,
+      "stage.timestamp": true,
+      "stage.truncate": true,
+      "stage.truncate/rule": true,
+      "stage.windowsevent": true
+    },
+    "loki.relabel": {
+      "rule": true
+    },
+    "loki.rules.kubernetes": {
+      "extra_query_matchers": false,
+      "extra_query_matchers/matcher": true,
+      "rule_namespace_selector": false,
+      "rule_namespace_selector/match_expression": true,
+      "rule_selector": false,
+      "rule_selector/match_expression": true
+    },
+    "loki.source.azure_event_hubs": {
+      "authentication": false
+    },
+    "loki.source.docker": {
+      "http_client_config": false,
+      "http_client_config/authorization": false,
+      "http_client_config/basic_auth": false,
+      "http_client_config/oauth2": false,
+      "http_client_config/oauth2/tls_config": false,
+      "http_client_config/tls_config": false
+    },
+    "loki.source.file": {
+      "decompression": false,
+      "file_match": false,
+      "file_watch": false
+    },
+    "loki.source.gcplog": {
+      "pull": false,
+      "pull/limit": false,
+      "push": false
+    },
+    "loki.source.journal": {
+      "legacy_position": false
+    },
+    "loki.source.kafka": {
+      "authentication": false,
+      "authentication/sasl_config": false,
+      "authentication/sasl_config/oauth_config": false,
+      "authentication/sasl_config/tls_config": false,
+      "authentication/tls_config": false
+    },
+    "loki.source.kubernetes": {
+      "client": false,
+      "clustering": false
+    },
+    "loki.source.kubernetes_events": {
+      "client": false,
+      "clustering": false
+    },
+    "loki.source.podlogs": {
+      "client": false,
+      "clustering": false,
+      "namespace_selector": false,
+      "namespace_selector/match_expression": true,
+      "node_filter": false,
+      "selector": false,
+      "selector/match_expression": true
+    },
+    "loki.source.syslog": {
+      "listener": true,
+      "listener/raw_format_options": false,
+      "listener/rfc3164_cisco_components": false,
+      "listener/tls_config": false
+    },
+    "loki.write": {
+      "endpoint": true,
+      "endpoint/queue_config": false,
+      "wal": false
+    },
+    "mimir.alerts.kubernetes": {
+      "alertmanagerconfig_matcher": false,
+      "alertmanagerconfig_namespace_selector": false,
+      "alertmanagerconfig_namespace_selector/match_expression": true,
+      "alertmanagerconfig_selector": false,
+      "alertmanagerconfig_selector/match_expression": true
+    },
+    "mimir.rules.kubernetes": {
+      "extra_query_matchers": false,
+      "extra_query_matchers/matcher": true,
+      "rule_namespace_selector": false,
+      "rule_namespace_selector/match_expression": true,
+      "rule_selector": false,
+      "rule_selector/match_expression": true
+    },
+    "otelcol.auth.basic": {
+      "client_auth": false,
+      "debug_metrics": false,
+      "htpasswd": false
+    },
+    "otelcol.auth.bearer": {
+      "debug_metrics": false
+    },
+    "otelcol.auth.google": {
+      "debug_metrics": false
+    },
+    "otelcol.auth.headers": {
+      "debug_metrics": false,
+      "header": true
+    },
+    "otelcol.auth.oauth2": {
+      "debug_metrics": false,
+      "tls": false
+    },
+    "otelcol.auth.sigv4": {
+      "assume_role": false,
+      "debug_metrics": false
+    },
+    "otelcol.connector.count": {
+      "datapoints": true,
+      "datapoints/attributes": true,
+      "debug_metrics": false,
+      "logs": true,
+      "logs/attributes": true,
+      "metrics": true,
+      "metrics/attributes": true,
+      "output": false,
+      "spanevents": true,
+      "spanevents/attributes": true,
+      "spans": true,
+      "spans/attributes": true
+    },
+    "otelcol.connector.exceptions": {
+      "debug_metrics": false,
+      "dimension": true,
+      "exemplars": false,
+      "output": false
+    },
+    "otelcol.connector.host_info": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.connector.servicegraph": {
+      "debug_metrics": false,
+      "output": false,
+      "store": false
+    },
+    "otelcol.connector.signaltometrics": {
+      "datapoints": true,
+      "datapoints/attributes": true,
+      "datapoints/exponential_histogram": false,
+      "datapoints/gauge": false,
+      "datapoints/histogram": false,
+      "datapoints/include_resource_attributes": true,
+      "datapoints/sum": false,
+      "debug_metrics": false,
+      "logs": true,
+      "logs/attributes": true,
+      "logs/exponential_histogram": false,
+      "logs/gauge": false,
+      "logs/histogram": false,
+      "logs/include_resource_attributes": true,
+      "logs/sum": false,
+      "output": false,
+      "spans": true,
+      "spans/attributes": true,
+      "spans/exponential_histogram": false,
+      "spans/gauge": false,
+      "spans/histogram": false,
+      "spans/include_resource_attributes": true,
+      "spans/sum": false
+    },
+    "otelcol.connector.spanlogs": {
+      "output": false,
+      "overrides": false
+    },
+    "otelcol.connector.spanmetrics": {
+      "calls_dimension": true,
+      "debug_metrics": false,
+      "dimension": true,
+      "events": false,
+      "events/dimension": true,
+      "exemplars": false,
+      "histogram": false,
+      "histogram/dimension": true,
+      "histogram/explicit": false,
+      "histogram/exponential": false,
+      "output": false
+    },
+    "otelcol.encoding.azure": {
+      "logs": false,
+      "metrics": false,
+      "traces": false
+    },
+    "otelcol.exporter.awss3": {
+      "debug_metrics": false,
+      "marshaler": false,
+      "resource_attrs_to_s3": false,
+      "retry_on_failure": false,
+      "s3_uploader": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false
+    },
+    "otelcol.exporter.datadog": {
+      "api": false,
+      "client": false,
+      "debug_metrics": false,
+      "host_metadata": false,
+      "logs": false,
+      "metrics": false,
+      "metrics/exporter": false,
+      "metrics/histograms": false,
+      "metrics/summaries": false,
+      "metrics/sums": false,
+      "retry_on_failure": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false,
+      "traces": false
+    },
+    "otelcol.exporter.debug": {
+      "debug_metrics": false
+    },
+    "otelcol.exporter.faro": {
+      "client": false,
+      "client/compression_params": false,
+      "client/cookies": false,
+      "client/keepalive": false,
+      "client/tls": false,
+      "debug_metrics": false,
+      "retry_on_failure": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false
+    },
+    "otelcol.exporter.file": {
+      "compression_params": false,
+      "debug_metrics": false,
+      "group_by": false,
+      "rotation": false
+    },
+    "otelcol.exporter.googlecloud": {
+      "debug_metrics": false,
+      "impersonate": false,
+      "log": false,
+      "metric": false,
+      "metric/experimental_wal": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false,
+      "trace": false
+    },
+    "otelcol.exporter.googlecloudpubsub": {
+      "debug_metrics": false,
+      "ordering": false,
+      "retry_on_failure": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false,
+      "watermark": false
+    },
+    "otelcol.exporter.kafka": {
+      "authentication": false,
+      "authentication/kerberos": false,
+      "authentication/plaintext": false,
+      "authentication/sasl": false,
+      "authentication/sasl/aws_msk": false,
+      "authentication/tls": false,
+      "debug_metrics": false,
+      "logs": false,
+      "metadata": false,
+      "metadata/retry": false,
+      "metrics": false,
+      "producer": false,
+      "producer/compression_params": false,
+      "record_partitioner": false,
+      "record_partitioner/sticky_key": false,
+      "retry_on_failure": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false,
+      "tls": false,
+      "traces": false
+    },
+    "otelcol.exporter.loadbalancing": {
+      "debug_metrics": false,
+      "protocol": false,
+      "protocol/otlp": false,
+      "protocol/otlp/client": false,
+      "protocol/otlp/client/keepalive": false,
+      "protocol/otlp/client/tls": false,
+      "protocol/otlp/queue": false,
+      "protocol/otlp/queue/batch": false,
+      "protocol/otlp/queue/batch/partition": false,
+      "protocol/otlp/retry": false,
+      "resolver": false,
+      "resolver/aws_cloud_map": false,
+      "resolver/dns": false,
+      "resolver/kubernetes": false,
+      "resolver/static": false,
+      "retry_on_failure": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false
+    },
+    "otelcol.exporter.otlp": {
+      "client": false,
+      "client/keepalive": false,
+      "client/tls": false,
+      "debug_metrics": false,
+      "retry_on_failure": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false
+    },
+    "otelcol.exporter.otlphttp": {
+      "client": false,
+      "client/compression_params": false,
+      "client/cookies": false,
+      "client/keepalive": false,
+      "client/tls": false,
+      "debug_metrics": false,
+      "retry_on_failure": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false
+    },
+    "otelcol.exporter.splunkhec": {
+      "client": false,
+      "debug_metrics": false,
+      "otel_attrs_to_hec_metadata": false,
+      "retry_on_failure": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false,
+      "splunk": false,
+      "splunk/heartbeat": false,
+      "splunk/otel_to_hec_fields": false,
+      "splunk/telemetry": false
+    },
+    "otelcol.exporter.syslog": {
+      "debug_metrics": false,
+      "retry_on_failure": false,
+      "sending_queue": false,
+      "sending_queue/batch": false,
+      "sending_queue/batch/partition": false,
+      "tls": false
+    },
+    "otelcol.extension.jaeger_remote_sampling": {
+      "debug_metrics": false,
+      "grpc": false,
+      "grpc/keepalive": false,
+      "grpc/keepalive/enforcement_policy": false,
+      "grpc/keepalive/server_parameters": false,
+      "grpc/tls": false,
+      "http": false,
+      "http/cors": false,
+      "http/keepalive": false,
+      "http/tls": false,
+      "source": false,
+      "source/remote": false,
+      "source/remote/keepalive": false,
+      "source/remote/tls": false
+    },
+    "otelcol.processor.attributes": {
+      "action": true,
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.processor.batch": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.processor.cumulativetodelta": {
+      "debug_metrics": false,
+      "exclude": false,
+      "include": false,
+      "output": false
+    },
+    "otelcol.processor.deltatocumulative": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.processor.discovery": {
+      "output": false
+    },
+    "otelcol.processor.filter": {
+      "debug_metrics": false,
+      "log_conditions": true,
+      "logs": false,
+      "metric_conditions": true,
+      "metrics": false,
+      "output": false,
+      "trace_conditions": true,
+      "traces": false
+    },
+    "otelcol.processor.groupbyattrs": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.processor.interval": {
+      "debug_metrics": false,
+      "output": false,
+      "passthrough": false
+    },
+    "otelcol.processor.k8sattributes": {
+      "debug_metrics": false,
+      "exclude": false,
+      "exclude/pod": true,
+      "extract": false,
+      "extract/annotation": true,
+      "filter": false,
+      "filter/field": true,
+      "output": false,
+      "pod_association": true,
+      "pod_association/source": true
+    },
+    "otelcol.processor.memory_limiter": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.processor.metric_start_time": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.processor.probabilistic_sampler": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.processor.redaction": {
+      "db_sanitizer": false,
+      "db_sanitizer/es": false,
+      "db_sanitizer/memcached": false,
+      "db_sanitizer/mongo": false,
+      "db_sanitizer/opensearch": false,
+      "db_sanitizer/redis": false,
+      "db_sanitizer/sql": false,
+      "db_sanitizer/valkey": false,
+      "debug_metrics": false,
+      "output": false,
+      "url_sanitizer": false
+    },
+    "otelcol.processor.resourcedetection": {
+      "debug_metrics": false,
+      "output": false,
+      "retry": false
+    },
+    "otelcol.processor.span": {
+      "debug_metrics": false,
+      "name": false,
+      "name/to_attributes": false,
+      "output": false,
+      "status": false
+    },
+    "otelcol.processor.tail_sampling": {
+      "debug_metrics": false,
+      "output": false,
+      "policy": true,
+      "policy/and": false,
+      "policy/and/and_sub_policy": true,
+      "policy/composite": false,
+      "policy/composite/composite_sub_policy": true,
+      "policy/composite/composite_sub_policy/and": false,
+      "policy/composite/composite_sub_policy/and/and_sub_policy": true,
+      "policy/composite/rate_allocation": true,
+      "policy/drop": false,
+      "policy/drop/drop_sub_policy": true,
+      "policy/not": false,
+      "policy/not/not_sub_policy": false
+    },
+    "otelcol.processor.transform": {
+      "debug_metrics": false,
+      "log_statements": true,
+      "metric_statements": true,
+      "output": false,
+      "statements": false,
+      "trace_statements": true
+    },
+    "otelcol.receiver.awscloudwatch": {
+      "debug_metrics": false,
+      "logs": false,
+      "logs/groups": false,
+      "logs/groups/autodiscover": false,
+      "logs/groups/autodiscover/streams": false,
+      "logs/groups/named": true,
+      "output": false
+    },
+    "otelcol.receiver.awsecscontainermetrics": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.receiver.awss3": {
+      "encoding": true,
+      "output": false,
+      "s3downloader": false,
+      "sqs": false
+    },
+    "otelcol.receiver.cloudflare": {
+      "output": false,
+      "tls": false
+    },
+    "otelcol.receiver.datadog": {
+      "debug_metrics": false,
+      "intake": false,
+      "intake/proxy": false,
+      "intake/proxy/api": false,
+      "output": false
+    },
+    "otelcol.receiver.faro": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.receiver.file_stats": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.receiver.filelog": {
+      "debug_metrics": false,
+      "header": false,
+      "multiline": false,
+      "output": false,
+      "retry_on_failure": false
+    },
+    "otelcol.receiver.fluentforward": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.receiver.googlecloudpubsub": {
+      "debug_metrics": false,
+      "flow_control": false,
+      "output": false
+    },
+    "otelcol.receiver.influxdb": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.receiver.jaeger": {
+      "debug_metrics": false,
+      "output": false,
+      "protocols": false,
+      "protocols/grpc": false,
+      "protocols/thrift_binary": false,
+      "protocols/thrift_compact": false,
+      "protocols/thrift_http": false
+    },
+    "otelcol.receiver.kafka": {
+      "authentication": false,
+      "authentication/kerberos": false,
+      "authentication/plaintext": false,
+      "authentication/sasl": false,
+      "authentication/sasl/aws_msk": false,
+      "authentication/tls": false,
+      "autocommit": false,
+      "debug_metrics": false,
+      "error_backoff": false,
+      "header_extraction": false,
+      "logs": false,
+      "message_marking": false,
+      "metadata": false,
+      "metadata/retry": false,
+      "metrics": false,
+      "output": false,
+      "partition_processing": false,
+      "partition_processing/max_in_flight": false,
+      "partition_processing/max_prefetch": false,
+      "tls": false,
+      "traces": false
+    },
+    "otelcol.receiver.loki": {
+      "output": false
+    },
+    "otelcol.receiver.nginx": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.receiver.otlp": {
+      "debug_metrics": false,
+      "grpc": false,
+      "grpc/keepalive": false,
+      "grpc/keepalive/enforcement_policy": false,
+      "grpc/keepalive/server_parameters": false,
+      "grpc/tls": false,
+      "http": false,
+      "output": false
+    },
+    "otelcol.receiver.prometheus": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.receiver.solace": {
+      "auth": false,
+      "auth/sasl_external": false,
+      "auth/sasl_plain": false,
+      "auth/sasl_xauth2": false,
+      "debug_metrics": false,
+      "flow_control": false,
+      "flow_control/delayed_retry": false,
+      "output": false,
+      "tls": false
+    },
+    "otelcol.receiver.splunkhec": {
+      "debug_metrics": false,
+      "hec_metadata_to_otel_attrs": false,
+      "output": false
+    },
+    "otelcol.receiver.syslog": {
+      "debug_metrics": false,
+      "output": false,
+      "retry_on_failure": false,
+      "tcp": false,
+      "tcp/multiline": false,
+      "tcp/tls": false,
+      "udp": false,
+      "udp/async": false,
+      "udp/multiline": false
+    },
+    "otelcol.receiver.tcplog": {
+      "debug_metrics": false,
+      "multiline": false,
+      "output": false,
+      "retry_on_failure": false,
+      "tls": false
+    },
+    "otelcol.receiver.vcenter": {
+      "debug_metrics": false,
+      "output": false,
+      "tls": false
+    },
+    "otelcol.receiver.zipkin": {
+      "debug_metrics": false,
+      "output": false
+    },
+    "otelcol.storage.file": {
+      "compaction": false,
+      "debug_metrics": false
+    },
+    "prometheus.exporter.blackbox": {
+      "target": true
+    },
+    "prometheus.exporter.cloudwatch": {
+      "custom_namespace": true,
+      "custom_namespace/metric": true,
+      "decoupled_scraping": false,
+      "discovery": true,
+      "discovery/metric": true,
+      "static": true,
+      "static/metric": true
+    },
+    "prometheus.exporter.elasticsearch": {
+      "basic_auth": false
+    },
+    "prometheus.exporter.memcached": {
+      "tls_config": false
+    },
+    "prometheus.exporter.mysql": {
+      "heartbeat": false,
+      "info_schema.processlist": false,
+      "info_schema.tables": false,
+      "mysql.user": false,
+      "perf_schema.eventsstatements": false,
+      "perf_schema.file_instances": false,
+      "perf_schema.memory_events": false
+    },
+    "prometheus.exporter.oracledb": {
+      "database": true
+    },
+    "prometheus.exporter.postgres": {
+      "autodiscovery": false,
+      "stat_statements": false
+    },
+    "prometheus.exporter.process": {
+      "matcher": true
+    },
+    "prometheus.exporter.snmp": {
+      "target": true,
+      "walk_param": true
+    },
+    "prometheus.exporter.unix": {
+      "arp": false,
+      "bcache": false,
+      "cpu": false,
+      "disk": false,
+      "ethtool": false,
+      "filesystem": false,
+      "hwmon": false,
+      "ipvs": false,
+      "netclass": false,
+      "netdev": false,
+      "netstat": false,
+      "ntp": false,
+      "perf": false,
+      "powersupply": false,
+      "runit": false,
+      "supervisord": false,
+      "sysctl": false,
+      "systemd": false,
+      "tapestats": false,
+      "textfile": false,
+      "vmstat": false
+    },
+    "prometheus.exporter.windows": {
+      "dfsr": false,
+      "dns": false,
+      "exchange": false,
+      "filetime": false,
+      "iis": false,
+      "logical_disk": false,
+      "mscluster": false,
+      "msmq": false,
+      "mssql": false,
+      "net": false,
+      "netframework": false,
+      "network": false,
+      "performancecounter": false,
+      "physical_disk": false,
+      "printer": false,
+      "process": false,
+      "scheduled_task": false,
+      "service": false,
+      "smb": false,
+      "smb_client": false,
+      "smtp": false,
+      "tcp": false,
+      "text_file": false,
+      "textfile": false,
+      "time": false,
+      "update": false
+    },
+    "prometheus.operator.podmonitors": {
+      "client": false,
+      "clustering": false,
+      "rule": true,
+      "scrape": false,
+      "scrape_class": true,
+      "scrape_class/attach_metadata": false,
+      "scrape_class/authorization": false,
+      "scrape_class/metric_relabel_rule": true,
+      "scrape_class/relabel_rule": true,
+      "scrape_class/tls_config": false,
+      "selector": false,
+      "selector/match_expression": true
+    },
+    "prometheus.operator.probes": {
+      "client": false,
+      "clustering": false,
+      "rule": true,
+      "scrape": false,
+      "scrape_class": true,
+      "scrape_class/attach_metadata": false,
+      "scrape_class/authorization": false,
+      "scrape_class/metric_relabel_rule": true,
+      "scrape_class/relabel_rule": true,
+      "scrape_class/tls_config": false,
+      "selector": false,
+      "selector/match_expression": true
+    },
+    "prometheus.operator.scrapeconfigs": {
+      "client": false,
+      "clustering": false,
+      "rule": true,
+      "scrape": false,
+      "scrape_class": true,
+      "scrape_class/attach_metadata": false,
+      "scrape_class/authorization": false,
+      "scrape_class/metric_relabel_rule": true,
+      "scrape_class/relabel_rule": true,
+      "scrape_class/tls_config": false,
+      "selector": false,
+      "selector/match_expression": true
+    },
+    "prometheus.relabel": {
+      "rule": true
+    },
+    "prometheus.remote_write": {
+      "endpoint": true,
+      "endpoint/azuread": false,
+      "endpoint/azuread/managed_identity": false,
+      "endpoint/azuread/oauth": false,
+      "endpoint/azuread/sdk": false,
+      "endpoint/azuread/workload_identity": false,
+      "endpoint/google_iam": false,
+      "endpoint/metadata_config": false,
+      "endpoint/queue_config": false,
+      "endpoint/sigv4": false,
+      "endpoint/write_relabel_config": true,
+      "wal": false
+    },
+    "prometheus.scrape": {
+      "clustering": false
+    },
+    "pyroscope.java": {
+      "profiling_config": false
+    },
+    "pyroscope.relabel": {
+      "rule": true
+    },
+    "pyroscope.scrape": {
+      "clustering": false,
+      "profiling_config": false,
+      "profiling_config/profile.block": false,
+      "profiling_config/profile.custom": true,
+      "profiling_config/profile.fgprof": false,
+      "profiling_config/profile.godeltaprof_block": false,
+      "profiling_config/profile.godeltaprof_memory": false,
+      "profiling_config/profile.godeltaprof_mutex": false,
+      "profiling_config/profile.goroutine": false,
+      "profiling_config/profile.memory": false,
+      "profiling_config/profile.mutex": false,
+      "profiling_config/profile.process_cpu": false
+    },
+    "pyroscope.write": {
+      "endpoint": true,
+      "tracing": false
+    },
+    "remote.http": {
+      "client": false,
+      "client/authorization": false,
+      "client/basic_auth": false,
+      "client/oauth2": false,
+      "client/oauth2/tls_config": false,
+      "client/tls_config": false
+    },
+    "remote.kubernetes.configmap": {
+      "client": false
+    },
+    "remote.kubernetes.secret": {
+      "client": false
+    },
+    "remote.s3": {
+      "client": false
+    },
+    "remote.vault": {
+      "auth.approle": true,
+      "auth.aws": true,
+      "auth.azure": true,
+      "auth.custom": true,
+      "auth.gcp": true,
+      "auth.kubernetes": true,
+      "auth.ldap": true,
+      "auth.token": true,
+      "auth.userpass": true,
+      "client_options": false
+    }
+  },
+  "config_blocks": {
+    "declare": {
+      "argument": true,
+      "export": true
+    },
+    "http": {
+      "auth": false,
+      "auth/basic": false,
+      "auth/filter": false,
+      "tls": false,
+      "tls/windows_certificate_filter": false,
+      "tls/windows_certificate_filter/client": false,
+      "tls/windows_certificate_filter/server": false
+    },
+    "import.http": {
+      "client": false,
+      "client/authorization": false,
+      "client/basic_auth": false,
+      "client/oauth2": false,
+      "client/oauth2/tls_config": false,
+      "client/tls_config": false
+    },
+    "tracing": {
+      "sampler": false,
+      "sampler/jaeger_remote": false
+    }
+  }
+}

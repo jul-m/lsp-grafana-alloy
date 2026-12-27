@@ -90,9 +90,12 @@ The `submodules/alloy` submodule is pinned to an Alloy release tag. To move to a
 ```bash
 git -C submodules/alloy fetch --tags origin
 git -C submodules/alloy checkout <tag>
-make generate   # regenerate src/registry/alloy_generated.go
+make generate-full   # regenerate the registry; compiles Alloy, which takes several minutes
 make test
 ```
+
+`make generate` is enough when only the generator changes: it reuses the versioned
+`src/cmd/generate-alloy-registry/repeatability_cache.json`, which lists the blocks that can be repeated.
 
 Then review the generated diff, since components can be added or removed upstream, and update the Alloy version
 given in this file.

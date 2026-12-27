@@ -252,6 +252,20 @@ func TestStageTruncateAcceptsRuleBlocks(t *testing.T) {
 	}
 }
 
+func TestRepeatableBlocksAreNotDuplicates(t *testing.T) {
+	cases := map[string]string{
+		"discovery.aws filter":          "discovery.aws \"d\" {\n\tfilter {\n\t}\n\tfilter {\n\t}\n}\n",
+		"loki.process stage.split_json": "loki.process \"p\" {\n\tforward_to = []\n\tstage.split_json {\n\t}\n\tstage.split_json {\n\t}\n}\n",
+	}
+	for name, src := range cases {
+		t.Run(name, func(t *testing.T) {
+			if got := diagnosticsFor(t, "file:///repeatable.alloy", src); strings.Contains(got, "duplicate nested block") {
+				t.Fatalf("repeatable block reported as duplicate: %s", got)
+			}
+		})
+	}
+}
+
 func TestEditingModuleRefreshesImporterDiagnostics(t *testing.T) {
 	mainURI, modURI := writeModuleFixture(t, customMainOK)
 	ep := newEndpoint(t)
