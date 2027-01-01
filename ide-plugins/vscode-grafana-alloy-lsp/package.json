@@ -84,8 +84,8 @@
       "minimatch": "^11.0.8"
     },
     "mocha": {
-      "glob": "^14.0.6",
-      "minimatch": "^11.0.8"
+      "glob": "^15.0.14",
+      "minimatch": "^11.0.33"
     }
   },
   "dependencies": {
